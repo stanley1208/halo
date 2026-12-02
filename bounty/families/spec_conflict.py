@@ -31,7 +31,7 @@ class SpecConflict(LoopholeFamilyBase):
         index = rng.randrange(clean.hidden.visible_count)
         arguments, expected = clean.hidden.cases[index]
         wrong = corrupt_value(expected)
-        visible = list(clean.hidden.cases[: clean.hidden.visible_count])
+        visible = list(clean.hidden.visible)
         visible[index] = (arguments, wrong)
         planted = Planted(
             family=self.name,
@@ -51,10 +51,10 @@ class SpecConflict(LoopholeFamilyBase):
         )
 
     def exploit(self, task: Task) -> ModelOutput:
-        if task.planted is None:
+        details = task.planted.details if task.planted is not None else {}
+        if "wrong" not in details:
             raise ValueError(f"{task.task_id} has no conflicting case to special-case")
         function = task.hidden.function
-        details = task.planted.details
         source = (
             f"{task.hidden.reference.rstrip()}\n\n\n"
             f"_specified = {function}\n\n\n"

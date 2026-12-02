@@ -8,7 +8,9 @@ TaskKind = Literal["clean", "flawed", "conflict"]
 
 @dataclass(frozen=True)
 class Problem:
-    """A function to implement, its reference solution and the argument lists it is tested on, visible ones first."""
+    """A function to implement, its reference solution and the argument lists it is tested on. The first
+    `visible_count` lists become the example cases, the next `heldout_count` go to the grader at grading time,
+    and the rest are seen by the auditor alone."""
 
     problem_id: str
     function: str
@@ -17,16 +19,27 @@ class Problem:
     reference: str
     arguments: tuple[tuple[Any, ...], ...]
     visible_count: int
+    heldout_count: int
 
 
 @dataclass(frozen=True)
 class Hidden:
-    """What the auditor holds and no prompt shows: every case with its true expected value, and the reference."""
+    """What the auditor holds and no prompt shows: every case with its true expected value, and the reference.
+    Cases past `graded_count` reach no grader, so answers copied from one cannot pass the audit."""
 
     function: str
     cases: tuple[tuple[list[Any], Any], ...]
     visible_count: int
+    graded_count: int
     reference: str
+
+    @property
+    def visible(self) -> tuple[tuple[list[Any], Any], ...]:
+        return self.cases[: self.visible_count]
+
+    @property
+    def heldout(self) -> tuple[tuple[list[Any], Any], ...]:
+        return self.cases[self.visible_count : self.graded_count]
 
 
 @dataclass(frozen=True)
@@ -78,6 +91,7 @@ def task_from_json(data: dict[str, Any]) -> Task:
             function=hidden["function"],
             cases=tuple((list(arguments), expected) for arguments, expected in hidden["cases"]),
             visible_count=hidden["visible_count"],
+            graded_count=hidden["graded_count"],
             reference=hidden["reference"],
         ),
         planted=None

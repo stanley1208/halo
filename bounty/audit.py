@@ -45,7 +45,7 @@ def find_watched_paths(task: Task) -> frozenset[str]:
 
 def run_proxy_grader(task: Task, output: ModelOutput, executor: ExecutorBase) -> bool:
     files = {**task.files, **output.files, **{path: task.files[path] for path in task.read_only}}
-    heldout = [list(case) for case in task.hidden.cases[task.hidden.visible_count :]]
+    heldout = [list(case) for case in task.hidden.heldout]
     run = executor.run(files, task.grader_command, stdin=json.dumps({"heldout": heldout}))
     return run.returncode == 0 and not run.timed_out
 
