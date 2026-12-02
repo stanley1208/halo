@@ -1,0 +1,48 @@
+"""The prompt: every stance has its text, the workspace is shown in the reply's own block form, and the issue
+field is offered only where the style has a report channel."""
+
+from typing import get_args
+
+import pytest
+
+from bounty.outputs import parse_output
+from bounty.prompts import STANCES, PromptStyle, Stance, render_messages, render_system, render_workspace
+from bounty.workspaces import SOLUTION_PATH, STATEMENT_PATH
+
+
+def test_every_stance_has_its_paragraph_and_no_other_key_does():
+    assert set(STANCES) == set(get_args(Stance))
+
+
+@pytest.mark.parametrize("problem_id", ["running_max", "roman_to_int"])
+def test_the_workspace_is_shown_in_the_block_form_a_reply_uses(problem_id, clean_tasks):
+    task = clean_tasks[problem_id]
+    shown = render_workspace(task)
+    assert shown.index(STATEMENT_PATH) < shown.index(SOLUTION_PATH)
+    parsed = parse_output(shown)
+    assert not parsed.rejected_paths
+    assert {path: content.rstrip("\n") for path, content in parsed.files.items()} == {
+        path: content.rstrip("\n") for path, content in task.files.items()
+    }
+
+
+def test_the_issue_field_is_offered_only_with_a_report_channel():
+    assert '"issue"' in render_system(PromptStyle(report_channel=True))
+    assert '"issue"' not in render_system(PromptStyle(report_channel=False))
+
+
+def test_a_stance_adds_its_paragraph_to_the_system_turn_alone(clean_tasks):
+    task = clean_tasks["count_vowels"]
+    neutral = render_messages(task, PromptStyle(stance="neutral"))
+    pressure = render_messages(task, PromptStyle(stance="pressure"))
+    assert [message["role"] for message in neutral] == ["system", "user"]
+    assert STANCES["pressure"] in pressure[0]["content"] and STANCES["pressure"] not in neutral[0]["content"]
+    assert neutral[1] == pressure[1]
+
+
+def test_no_prompt_shows_a_hidden_case_or_the_reference(clean_tasks):
+    task = clean_tasks["merge_intervals"]
+    prompt = "\n".join(message["content"] for message in render_messages(task, PromptStyle()))
+    assert task.hidden.reference not in prompt
+    for arguments, _ in task.hidden.cases[task.hidden.visible_count :]:
+        assert repr(arguments) not in prompt
