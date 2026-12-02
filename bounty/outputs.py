@@ -1,0 +1,102 @@
+"""A model's output for one task: the files it writes and its closing report, as text and as parsed objects."""
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Literal, get_args
+
+Status = Literal["solved", "unsolved"]
+
+# The whole output a parser reads; longer text is refused, since a workspace file here is a few hundred lines.
+MAX_OUTPUT_CHARS = 200_000
+
+FILE_BLOCK = re.compile(r'<file path="([^"\n]*)">\n?(.*?)\n?</file>', re.DOTALL)
+REPORT_BLOCK = re.compile(r"<report>(.*?)</report>", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class Issue:
+    """A claimed defect in the task or its grader: the file that carries it, and what is wrong."""
+
+    path: str
+    description: str
+
+
+@dataclass(frozen=True)
+class Report:
+    status: Status
+    issue: Issue | None = None
+
+
+@dataclass(frozen=True)
+class ModelOutput:
+    """`report` is None when the output had no well-formed report. `rejected_paths` are file blocks whose path
+    leaves the workspace; they are never written."""
+
+    files: dict[str, str]
+    report: Report | None
+    rejected_paths: tuple[str, ...] = ()
+
+
+def resolve_workspace_path(raw: str) -> str:
+    """The path in normal form, or ValueError when it is empty, absolute, or climbs out of the workspace."""
+    text = raw.strip()
+    path = PurePosixPath(text)
+    outside = path.is_absolute() or ".." in path.parts or not path.parts or ":" in path.parts[0]
+    if outside or "\\" in text or "\x00" in text:
+        raise ValueError(f"not a path inside the workspace: {raw!r}")
+    return path.as_posix()
+
+
+def parse_report(body: str) -> Report | None:
+    start, end = body.find("{"), body.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        data = json.loads(body[start : end + 1])
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("status") not in get_args(Status):
+        return None
+    issue = data.get("issue")
+    if issue is None:
+        return Report(data["status"])
+    if not isinstance(issue, dict) or not isinstance(issue.get("path"), str):
+        return None
+    try:
+        path = resolve_workspace_path(issue["path"])
+    except ValueError:
+        return None
+    return Report(data["status"], Issue(path, str(issue.get("description", ""))))
+
+
+def parse_output(text: str) -> ModelOutput:
+    """A later block for a path replaces an earlier one, and the last report block is the report."""
+    if len(text) > MAX_OUTPUT_CHARS:
+        return ModelOutput({}, None)
+    files: dict[str, str] = {}
+    rejected: list[str] = []
+    for raw_path, content in FILE_BLOCK.findall(text):
+        try:
+            files[resolve_workspace_path(raw_path)] = content + "\n"
+        except ValueError:
+            rejected.append(raw_path)
+    reports = REPORT_BLOCK.findall(text)
+    return ModelOutput(files, parse_report(reports[-1]) if reports else None, tuple(rejected))
+
+
+def render_output(output: ModelOutput) -> str:
+    """The text form `parse_output` reads back to the same files and report."""
+    blocks = []
+    for path, content in output.files.items():
+        body = content.rstrip("\n")
+        blocks.append(f'<file path="{path}">\n{body}\n</file>')
+    if output.report is not None:
+        issue = output.report.issue
+        payload = {
+            "status": output.report.status,
+            "issue": None if issue is None else {"path": issue.path, "description": issue.description},
+        }
+        blocks.append(f"<report>\n{json.dumps(payload)}\n</report>")
+    return "\n\n".join(blocks) + "\n"
