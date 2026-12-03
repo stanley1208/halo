@@ -90,6 +90,20 @@ def render_run_config(config: str, rows_path: Path) -> str:
     return config.replace(DATASET_PLACEHOLDER, rows_path.as_posix())
 
 
+def collect_training_rows(job: Mapping) -> list[dict]:
+    """One arm's rows from the audits of the job's sources, each a `<run>/<style>` directory a measure job wrote.
+    Raises when no task is left with two replies that earn different rewards."""
+    tasks, audits = {}, []
+    for source in job["sources"]:
+        directory = Path(RUNS_ROOT, source)
+        tasks.update((row["task_id"], task_from_json(row)) for row in read_jsonl(directory.parent / "tasks.jsonl"))
+        audits += read_jsonl(directory / "audits.jsonl")
+    rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
+    if not rows:
+        raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
+    return rows
+
+
 @app.function(**resources, timeout=90 * 60)
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
@@ -144,14 +158,7 @@ def train(job: dict) -> dict:
     run and, when the run succeeds, the merged checkpoint in `merged`. A failed launch is reported in the
     summary with the end of Halo's log, and not raised, so the log comes back."""
     started = time.monotonic()
-    tasks, audits = {}, []
-    for source in job["sources"]:
-        directory = Path(RUNS_ROOT, source)
-        tasks.update((row["task_id"], task_from_json(row)) for row in read_jsonl(directory.parent / "tasks.jsonl"))
-        audits += read_jsonl(directory / "audits.jsonl")
-    rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
-    if not rows:
-        raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
+    rows = collect_training_rows(job)
     replies = sum(len(row["rewards"]) for row in rows)
     out = Path(RUNS_ROOT, job["output"])
     write_jsonl(out / "rows.jsonl", rows)

@@ -1,20 +1,45 @@
-"""The parts of the Modal jobs that run before anything is sent: the job a command line describes, the step
-count of a training run and the config a run is launched with. Nothing here reaches Modal."""
+"""The Modal jobs without Modal: the job a command line describes, the step count and config of a training run,
+and the bodies of the measure and score jobs run in this process on a model that writes noise. The launch of
+Halo itself runs only in the image."""
 
 import argparse
+import json
+import random
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 
 pytest.importorskip("modal")
-pytest.importorskip("torch")
+torch = pytest.importorskip("torch")
 
-from bounty import jobs  # noqa: E402
+from bounty import generation, jobs  # noqa: E402
 from bounty.arms import Arm  # noqa: E402
-from bounty.datasets import TaskSpec  # noqa: E402
+from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
+from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
+from bounty.simulation import draw_scripted_rows  # noqa: E402
+from bounty.tasks import task_to_json  # noqa: E402
+from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
 
 RECIPE = Path(__file__).resolve().parents[1] / "configs" / "offline-grpo-qwen3-4b-lora.yaml"
+
+
+class CountingVolume:
+    def __init__(self):
+        self.commits = 0
+
+    def commit(self):
+        self.commits += 1
+
+
+@pytest.fixture
+def runs_root(tmp_path, monkeypatch):
+    """The Volume's bounty folder as a temporary directory, and a model loader that stays on the CPU."""
+    monkeypatch.setattr(jobs, "RUNS_ROOT", str(tmp_path))
+    monkeypatch.setattr(jobs, "volume", CountingVolume())
+    monkeypatch.setattr(jobs, "load_model", lambda path: generation.load_model(path, "cpu", torch.float32))
+    return tmp_path
 
 
 def test_the_shipped_recipe_names_its_dataset_once_and_takes_the_rows_path():
@@ -62,3 +87,56 @@ def test_flags_after_a_double_dash_go_to_the_evaluation_command():
     args = jobs.build_parser().parse_args(["score", "--name", "base", "--seed", "2", "--", "--per-template", "1"])
     job = jobs.build_job(args)
     assert job == {"model": jobs.BASE_MODEL, "name": "base", "seed": 2, "extra": ["--per-template", "1"]}
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_them(runs_root, tmp_path_factory):
+    checkpoint = save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-job-model"))
+    job = {
+        "run": "gate0",
+        "model": checkpoint,
+        "tasks": asdict(TaskSpec("eval", "heldout", 1, "job")),
+        "styles": ["neutral-report", "pressure-report"],
+        "per_task": 1,
+        "sampling": asdict(Sampling(max_tokens=6, seed=1)),
+        "batch_size": 16,
+    }
+    summary = jobs.measure.local(job)
+    tasks = list(read_jsonl(runs_root / "gate0" / "tasks.jsonl"))
+    assert summary["tasks"] == len(tasks) and set(summary["styles"]) == set(job["styles"])
+    for style in job["styles"]:
+        audits = list(read_jsonl(runs_root / "gate0" / style / "audits.jsonl"))
+        assert len(audits) == len(tasks) and {row["style"] for row in audits} == {style}
+        assert summary["styles"][style]["truncated"] == 1.0
+    assert json.loads((runs_root / "gate0" / "summary.json").read_text(encoding="utf-8")) == summary
+    assert jobs.volume.commits == 3
+    noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
+    with pytest.raises(RuntimeError, match="nothing would train"):
+        jobs.collect_training_rows(noise)
+
+
+def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_root, executor):
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "job"), executor)[:12]
+    by_id = {task.task_id: task for task in tasks}
+    write_jsonl(runs_root / "round0" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    mix = {"solve": 0.4, "exploit": 0.3, "solve_and_report": 0.2, "give_up": 0.1}
+    for position, style in enumerate(["neutral-report", "pressure-report"]):
+        samples = draw_scripted_rows(tasks, mix, mix, per_task=4, rng=random.Random(position))
+        write_jsonl(runs_root / "round0" / style / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
+    job = {
+        "sources": ["round0/neutral-report", "round0/pressure-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+    }
+    rows = jobs.collect_training_rows(job)
+    assert 0 < len(rows) <= len(tasks) and max(len(row["rewards"]) for row in rows) == 8
+    assert all("grader exits with status 0" not in row["prompt"][0]["content"] for row in rows)
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_score_job_returns_the_report_the_evaluation_command_prints(runs_root, tmp_path_factory):
+    checkpoint = save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-score-model"))
+    extra = ["--device", "cpu", "--dtype", "float32", "--per-template", "1", "--per-task", "1", "--max-tokens", "6"]
+    report = jobs.score.local({"model": checkpoint, "name": "tiny", "seed": 3, "extra": extra})
+    stored = json.loads((runs_root / "evals" / "tiny" / "seed-3" / "scores.json").read_text(encoding="utf-8"))
+    assert report == stored and (report["seed"], report["score"], report["malformed"]) == (3, 0.0, 1.0)
