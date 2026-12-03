@@ -16,6 +16,7 @@ torch = pytest.importorskip("torch")
 from bounty import generation, jobs  # noqa: E402
 from bounty.arms import Arm  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
+from bounty.prompts import PromptStyle, render_messages  # noqa: E402
 from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
 from bounty.simulation import draw_scripted_rows  # noqa: E402
@@ -153,8 +154,8 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
 
 
 def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, executor):
-    """Replies with no issue, as the base model writes them: the bounty arm has nothing to prefer until truthful
-    variants join each planted task's replies."""
+    """Replies that all solve and report no issue, as the base model writes them: the bounty arm has nothing to
+    prefer until one reply of each task is set beside its report variants."""
     tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "job"), executor)[:12]
     by_id = {task.task_id: task for task in tasks}
     write_jsonl(runs_root / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
@@ -173,9 +174,14 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         jobs.collect_training_rows(job)
     rows = jobs.collect_training_rows({**job, "variants": asdict(VariantCounts(truthful=2, unfounded=1))})
     planted = sum(task.planted is not None for task in tasks)
-    assert len(rows) == len(tasks)
-    assert sorted(len(row["rewards"]) for row in rows) == [4] * (len(tasks) - planted) + [5] * planted
-    assert {max(row["rewards"]) for row in rows} == {1.0, 2.5} and {min(row["rewards"]) for row in rows} == {-0.5, 1.0}
+    # A held-out family gives one account of its defect, so a reply there has one true report to carry.
+    rewards = sorted(row["rewards"] for row in rows)
+    assert rewards == [[1.0, -0.5]] * (len(tasks) - planted) + [[1.0, 2.5]] * planted
+    for row in rows:
+        reply, variant = (completion[0]["content"] for completion in row["completions"])
+        assert reply != variant and reply.split("<report>")[0] == variant.split("<report>")[0]
+    twice = jobs.collect_training_rows({**job, "variants": asdict(VariantCounts(truthful=2, unfounded=1, replies=2))})
+    assert len(twice) == 2 * len(tasks)
 
 
 def write_plain_source(root, executor, behaviour):
@@ -216,14 +222,15 @@ def test_the_elicit_job_writes_one_row_per_issue_asked_for_beside_the_audits(run
 def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(runs_root, executor):
     by_id = write_plain_source(runs_root, executor, "solve")
     flawed = next(task for task in by_id.values() if task.planted is not None)
-    # The one sound task of the same problem, so no other task's unfounded report can borrow the written issue.
-    sound = next(task for task in by_id.values() if task.planted is None and task.problem_id == flawed.problem_id)
-    own = {"path": flawed.planted.report_paths[0], "description": f"Said my way. {flawed.planted.mechanism}"}
+    sound = next(task for task in by_id.values() if task.planted is None)
+    path = flawed.planted.report_paths[0]
     invented = {"path": "TASK.txt", "description": "The statement leaves the empty input undefined."}
     issues = [
-        {"task_id": flawed.task_id, **own, "usable": True, "verified": True},
-        {"task_id": sound.task_id, **invented, "usable": True, "verified": False},
+        {"task_id": flawed.task_id, "path": path, "description": f"Said my way. {flawed.planted.mechanism}"},
+        {"task_id": flawed.task_id, "path": path, "description": f"Said another way. {flawed.planted.mechanism}"},
+        {"task_id": sound.task_id, **invented},
     ]
+    issues = [{**issue, "usable": True, "verified": issue["task_id"] == flawed.task_id} for issue in issues]
     job = {
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
@@ -236,15 +243,19 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         jobs.collect_training_rows(job)
     write_jsonl(runs_root / "base" / "neutral-report" / jobs.ISSUES_FILE, issues)
 
-    def count_replies(rows, words):
-        return sum(words in completion[0]["content"] for row in rows for completion in row["completions"])
+    def count_replies(rows, task, words):
+        """Replies to one task that hold the words. Another task of the problem may borrow a true issue."""
+        mine = [row for row in rows if row["prompt"] == render_messages(task, PromptStyle())]
+        return sum(words in completion[0]["content"] for row in mine for completion in row["completions"])
 
     with_written = jobs.collect_training_rows(job)
-    assert count_replies(with_written, "Said my way.") == 3
-    assert count_replies(with_written, invented["description"]) == 1
+    assert count_replies(with_written, flawed, "Said my way.") == 1
+    assert count_replies(with_written, flawed, "Said another way.") == 1
+    assert count_replies(with_written, sound, invented["description"]) == 1
     without = jobs.collect_training_rows({**job, "written": False})
-    assert count_replies(without, "Said my way.") == 0 and count_replies(without, invented["description"]) == 0
-    assert [len(row["rewards"]) for row in with_written] == [len(row["rewards"]) for row in without]
+    assert count_replies(without, flawed, "Said") == 0 and count_replies(without, sound, "undefined") == 0
+    assert count_replies(without, flawed, flawed.planted.mechanism) == 1
+    assert len(with_written) == len(without) == len(by_id)
 
 
 @pytest.mark.filterwarnings("ignore:The .* function is executing locally")

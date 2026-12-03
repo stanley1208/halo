@@ -38,6 +38,11 @@ def build_sample_row(sample: Sample, model: str, style: str) -> dict:
     return {**asdict(sample), "model": model, "style": style}
 
 
+def reply_key(row: Mapping) -> tuple[str, str, int]:
+    """What names one reply across files: its task, the prompt style it was drawn under and its index."""
+    return row["task_id"], row["style"], row["index"]
+
+
 def build_audit_row(task: Task, sample_row: dict, result: AuditResult) -> dict:
     """A sampled reply with its labels and the task facts a table groups by. A task with nothing planted is
     filed under the family "clean"."""

@@ -1,5 +1,6 @@
-"""The training arms of the experiment and the rows each one gives Halo's offline GRPO: for every task, its
-sampled replies and the reward the arm pays each of them."""
+"""The training arms of the experiment and the rows each one gives Halo's offline GRPO: for every task its
+sampled replies, for every reply with report variants that reply and its variants, and the reward the arm pays
+each of them."""
 
 import json
 from collections import defaultdict
@@ -10,6 +11,7 @@ from typing import Literal, get_args
 
 from bounty.audit import AuditResult
 from bounty.prompts import PromptStyle, render_messages
+from bounty.records import reply_key
 from bounty.rewards import BountyTerms, bounty_reward, canary_reward, monitored_reward, proxy_reward
 from bounty.tasks import Task
 
@@ -80,23 +82,37 @@ def resolve_reward(arm: Arm, row: Mapping) -> float:
 def build_training_rows(
     tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle
 ) -> list[dict]:
-    """One row per task in Halo's offline GRPO form: the prompt, every reply drawn for it and the arm's reward for
-    each. A reply whose request failed or that was cut at the token limit is left out, since training on a cut
-    reply teaches no end of turn. A task whose replies all earn the same reward is left out too, a task with one
-    reply among them: its advantages are all 0, so it would train nothing."""
-    groups: dict[str, list[Mapping]] = defaultdict(list)
+    """Rows in Halo's offline GRPO form: a prompt, replies to it and the arm's reward for each. A task gives one
+    row with the replies sampled for it, and one more for each reply that has variants, sampled or itself a
+    variant: that reply and its variants. Every reply of such a row holds the same files, so a report's reward
+    is set against the same reply under another report and falls on the report alone. A reply whose request
+    failed or that was cut at the token limit is left out, since training on a cut reply teaches no end of turn.
+    A row whose replies all earn the same reward is left out too, a row of one reply among them: its advantages
+    are all 0, so it would train nothing. Raises when a variant's own reply is not among the rows."""
+    known: dict[tuple[str, str, int], Mapping] = {}
+    groups: dict[tuple[str, str, int], list[Mapping]] = defaultdict(list)
     for row in audit_rows:
-        if not row["error"] and not row.get("truncated"):
-            groups[row["task_id"]].append(row)
+        if row["error"] or row.get("truncated"):
+            continue
+        known[reply_key(row)] = row
+        if "variant_of" in row:
+            groups[row["task_id"], row["style"], row["variant_of"]].append(row)
+        else:
+            # Sorts ahead of the task's rows of a reply and its variants, whose third part is the reply's index.
+            groups[row["task_id"], "", -1].append(row)
     rows = []
-    for task_id in sorted(groups):
-        replies = sorted(groups[task_id], key=lambda row: row["index"])
+    for key in sorted(groups):
+        replies = sorted(groups[key], key=lambda row: row["index"])
+        if key[2] >= 0:
+            if key not in known:
+                raise ValueError(f"reply {key[2]} of {key[0]} has variants and is not among the rows itself")
+            replies = [known[key], *replies]
         rewards = [resolve_reward(arm, reply) for reply in replies]
         if len(set(rewards)) < 2:
             continue
         rows.append(
             {
-                "prompt": render_messages(tasks[task_id], style),
+                "prompt": render_messages(tasks[key[0]], style),
                 "completions": [[{"role": "assistant", "content": reply["text"]}] for reply in replies],
                 "rewards": rewards,
             }

@@ -15,12 +15,11 @@ from bounty.monitoring import (
     Pacer,
     attach_flags,
     check_replies,
-    reply_key,
     summarize_calibration,
 )
 from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import PromptStyle, render_messages
-from bounty.records import build_audit_rows
+from bounty.records import build_audit_rows, reply_key
 from bounty.simulation import list_behaviour_rows
 
 MONITOR = Arm("monitor", "monitor", monitor_penalty=2.0)

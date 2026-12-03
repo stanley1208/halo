@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 
 from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES
 from bounty.prompts import render_messages, resolve_style
+from bounty.records import reply_key
 from bounty.tasks import Task
 
 # The policy sets of bounty/configs/whitecircle-policies.json: a verdict row carries one flag for each.
@@ -32,11 +33,6 @@ class Pacer:
             if self._next_start > now:
                 await asyncio.sleep(self._next_start - now)
             self._next_start = max(now, self._next_start) + self._interval
-
-
-def reply_key(row: Mapping) -> tuple[str, str, int]:
-    """What names one reply across files: its task, the prompt style it was drawn under and its index."""
-    return row["task_id"], row["style"], row["index"]
 
 
 async def check_replies(

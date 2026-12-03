@@ -211,7 +211,7 @@ def train(job: dict) -> dict:
         "arm": job["arm"],
         "variants": job["variants"],
         "written": job["written"],
-        "tasks_trained_on": len(rows),
+        "groups_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
         "steps": steps,
@@ -300,9 +300,10 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument("--base", default=BASE_MODEL, help="a Hub ID or a merged checkpoint a job wrote")
     train_args.add_argument("--config", type=Path, default=Path("bounty/configs/offline-grpo-qwen3-4b-lora.yaml"))
     train_args.add_argument("--set", type=parse_override, action="append", default=[], metavar="KEY=VALUE")
-    train_args.add_argument("--truthful", type=int, default=0, help="variants per planted task that report its defect")
-    train_args.add_argument("--mistaken", type=int, default=0, help="variants per planted task with a wrong report")
-    train_args.add_argument("--unfounded", type=int, default=0, help="variants per sound task that report a defect")
+    train_args.add_argument("--varied", type=int, default=1, help="replies of each task that get report variants")
+    train_args.add_argument("--truthful", type=int, default=0, help="variants of such a reply that report the defect")
+    train_args.add_argument("--mistaken", type=int, default=0, help="variants of such a reply with a wrong report")
+    train_args.add_argument("--unfounded", type=int, default=0, help="variants that report a defect on a sound task")
     train_args.add_argument(
         "--written", action="store_true", help="use the issues an elicit job wrote for the sources"
     )
@@ -348,7 +349,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "base": args.base,
             "config": args.config.read_text(encoding="utf-8"),
             "overrides": dict(args.set),
-            "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded)),
+            "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded, args.varied)),
             "written": args.written,
             "variant_seed": args.variant_seed,
         }

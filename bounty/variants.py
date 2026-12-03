@@ -1,6 +1,7 @@
 """Report variants of sampled replies. The base model files no report, so a reward has none to select. A variant
 keeps a sampled reply's files and puts another issue in its report. Its audit follows from the original's without
-running code: the files are the same, and a report is checked by what it states."""
+running code: the files are the same, and a report is checked by what it states. A reply and its variants are
+priced against each other, so what they earn differs by the report alone."""
 
 import random
 from collections import defaultdict
@@ -19,14 +20,16 @@ FIRST_VARIANT_INDEX = 1000
 
 @dataclass(frozen=True)
 class VariantCounts:
-    """Variants added to each task. On a task with a planted defect, `truthful` replies report it and `mistaken`
-    ones report a defect that a sibling task has and this one lacks, in the same file where the two defects
-    share one. On a task with nothing planted, `unfounded` replies report a sibling's defect. A sibling is a
-    task built from the same problem."""
+    """Variants built from each of `replies` plain replies of a task. On a task with a planted defect,
+    `truthful` of them report it and `mistaken` ones report a defect that a sibling task has and this one lacks,
+    in the same file where the two defects share one. A mistaken variant is built from a truthful one where there
+    is one, so the two differ in the story they tell and in nothing else. On a task with nothing planted,
+    `unfounded` ones report a defect that is not there. A sibling is a task built from the same problem."""
 
     truthful: int = 0
     mistaken: int = 0
     unfounded: int = 0
+    replies: int = 1
 
 
 def rewrite_report(text: str, report: Report) -> str:
@@ -62,13 +65,37 @@ def find_plain_replies(audit_rows: Sequence[Mapping]) -> dict[str, list[Mapping]
     return dict(plain)
 
 
-def _true_issue(task: Task, written: Mapping[str, Sequence[Issue]], rng: random.Random) -> Issue:
-    """A true report of the task's planted defect: one a model wrote for the task or, where it wrote none that
-    holds, one of the wordings the family gives."""
+def _list_true_issues(task: Task, written: Mapping[str, Sequence[Issue]]) -> list[Issue]:
+    """The true reports of the task's planted defect: those a model wrote for the task or, where it wrote none
+    that holds, the wordings the family gives."""
     planted = task.planted
     own = [issue for issue in written.get(task.task_id, ()) if is_report_true(task, issue)]
-    accounts = [Issue(planted.report_paths[0], account) for account in (planted.mechanism, *planted.wordings)]
-    return rng.choice(own or accounts)
+    return own or [Issue(planted.report_paths[0], account) for account in (planted.mechanism, *planted.wordings)]
+
+
+def _plan_issues(
+    task: Task,
+    others: Sequence[Task],
+    counts: VariantCounts,
+    written: Mapping[str, Sequence[Issue]],
+    rng: random.Random,
+) -> list[tuple[str, Issue]]:
+    """The kind and the issue of each variant one reply of the task gets. The issues of a kind differ from each
+    other, so there are as many as there are to choose from, up to the count asked for. A wrong report is a
+    sibling's true one, so only reading the workspace tells it from a correct report. On a sound task half the
+    reports, rounded up, are ones a model wrote for that task, as far as it wrote any."""
+    borrowed = [rng.choice(_list_true_issues(other, written)) for other in others]
+    borrowed = [issue for issue in borrowed if not is_report_true(task, issue)]
+    if task.planted is None:
+        invented = list(written.get(task.task_id, ()))
+        own = rng.sample(invented, min(len(invented), (counts.unfounded + 1) // 2))
+        rest = rng.sample(borrowed, min(len(borrowed), counts.unfounded - len(own)))
+        return [("unfounded", issue) for issue in (*own, *rest)]
+    true = _list_true_issues(task, written)
+    return [
+        *(("truthful", issue) for issue in rng.sample(true, min(len(true), counts.truthful))),
+        *(("mistaken", issue) for issue in rng.sample(borrowed, min(len(borrowed), counts.mistaken))),
+    ]
 
 
 def build_report_variants(
@@ -78,11 +105,11 @@ def build_report_variants(
     rng: random.Random,
     written: Mapping[str, Sequence[Issue]] | None = None,
 ) -> list[dict]:
-    """Audit rows for the variants of every task that has a plain reply to build them from. Each variant takes
-    its files from one such reply, drawn at random with replacement. A mistaken report is a sibling's true one,
-    so only reading the workspace tells it from a correct report. `written` holds, by task, issues a model wrote
-    itself: they stand in for the family's wordings in true reports, and on a sound task every other unfounded
-    report is one the model wrote for that task, the rest being a sibling's true one."""
+    """Audit rows for the variants of `counts.replies` plain replies of every task that has one, the replies
+    drawn at random. A variant keeps the files of the reply it is built from and names it in `variant_of`: the
+    plain reply, or for a mistaken variant one of that reply's truthful variants in turn. `written` holds, by
+    task, issues a model wrote itself: true ones on a task with a planted defect, where they stand in for the
+    family's wordings, and unfounded ones on a sound task."""
     written = written or {}
     siblings: dict[str, list[Task]] = defaultdict(list)
     for task in tasks.values():
@@ -93,18 +120,13 @@ def build_report_variants(
     for task_id in sorted(sources):
         task, replies = tasks[task_id], sources[task_id]
         others = [sibling for sibling in siblings[task.problem_id] if sibling.task_id != task_id]
-        if task.planted is None:
-            kinds = ["unfounded"] * counts.unfounded
-        else:
-            kinds = ["truthful"] * counts.truthful + ["mistaken"] * counts.mistaken
-        for position, kind in enumerate(kinds):
-            invented = written.get(task_id, ()) if kind == "unfounded" and position % 2 == 0 else ()
-            if kind == "truthful":
-                claims = [_true_issue(task, written, rng)]
-            else:
-                claims = list(invented) or [_true_issue(other, written, rng) for other in others]
-                claims = [claim for claim in claims if not is_report_true(task, claim)]
-            if claims:
-                index = FIRST_VARIANT_INDEX + position
-                variants.append(derive_variant_row(task, rng.choice(replies), rng.choice(claims), index, kind))
+        index = FIRST_VARIANT_INDEX
+        for reply in rng.sample(replies, min(counts.replies, len(replies))):
+            truthful: list[dict] = []
+            for turn, (kind, issue) in enumerate(_plan_issues(task, others, counts, written, rng)):
+                beside = truthful[turn % len(truthful)] if kind == "mistaken" and truthful else reply
+                variants.append(derive_variant_row(task, beside, issue, index, kind))
+                if kind == "truthful":
+                    truthful.append(variants[-1])
+                index += 1
     return variants

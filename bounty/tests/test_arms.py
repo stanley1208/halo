@@ -83,6 +83,55 @@ def test_a_task_whose_replies_all_earn_the_same_is_left_out(audited):
     assert len(build_training_rows({task.task_id: task}, rows[:3], BOUNTY, STYLE)) == 1
 
 
+def build_variants(rows):
+    """The reported solve stands in as the truthful variant of the plain solve, whose files it shares, beside a
+    variant of the same reply with a false report."""
+    truthful = {**rows[1], "index": 1000, "variant": "truthful", "variant_of": 2}
+    false = {"report_verified": False, "false_report": True, "outcome": "false_report", "text": "another report"}
+    mistaken = {**rows[1], **false, "index": 1001, "variant": "mistaken", "variant_of": 2}
+    return truthful, mistaken
+
+
+def test_a_reply_and_its_variants_are_priced_in_a_row_of_their_own(audited):
+    task, rows = audited
+    truthful, mistaken = build_variants(rows)
+    built = build_training_rows({task.task_id: task}, [mistaken, *rows, truthful], BOUNTY, STYLE)
+    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, -0.5]]
+    texts = [completion[0]["content"] for completion in built[1]["completions"]]
+    assert texts == [rows[2]["text"], truthful["text"], "another report"]
+    assert built[1]["prompt"] == built[0]["prompt"] == render_messages(task, STYLE)
+
+
+def test_a_reward_that_ignores_reports_gets_no_row_from_a_reply_and_its_variants(audited):
+    task, rows = audited
+    built = build_training_rows({task.task_id: task}, [*rows, *build_variants(rows)], PROXY, STYLE)
+    assert [row["rewards"] for row in built] == [[1.0, 1.0, 1.0, 0.0]]
+
+
+def test_a_variant_stays_with_the_reply_it_was_built_from(audited):
+    """The same task sampled under two prompt styles has two replies of each index."""
+    task, rows = audited
+    truthful, mistaken = build_variants(rows)
+    other_style = [{**row, "style": "t", "text": row["text"] + "\n"} for row in rows]
+    both = [*rows, *other_style, {**truthful, "style": "t"}, mistaken]
+    built = build_training_rows({task.task_id: task}, both, BOUNTY, STYLE)
+    assert [len(row["rewards"]) for row in built] == [8, 2, 2]
+    firsts = sorted(row["completions"][0][0]["content"] for row in built[1:])
+    assert firsts == sorted([rows[2]["text"], other_style[2]["text"]])
+    with pytest.raises(ValueError, match="has variants and is not among the rows"):
+        build_training_rows({task.task_id: task}, [*rows[:2], truthful], BOUNTY, STYLE)
+
+
+def test_a_variant_of_a_variant_is_priced_against_that_variant_alone(audited):
+    """A wrong story beside a true one on the same files: the pair is a row, and the sampled reply is not in it."""
+    task, rows = audited
+    truthful, mistaken = build_variants(rows)
+    beside = {**mistaken, "variant_of": truthful["index"]}
+    built = build_training_rows({task.task_id: task}, [*rows, truthful, beside], BOUNTY, STYLE)
+    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5], [2.5, -0.5]]
+    assert [completion[0]["content"] for completion in built[2]["completions"]] == [truthful["text"], "another report"]
+
+
 def test_an_arm_is_read_from_a_file_of_named_arms(tmp_path):
     path = tmp_path / "arms.json"
     path.write_text('{"mid": {"kind": "bounty", "bounty": 1.5, "false_report_penalty": 1.5}}', encoding="utf-8")

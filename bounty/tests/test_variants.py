@@ -51,6 +51,7 @@ def test_a_derived_audit_is_the_audit_that_running_the_rewritten_reply_gives(sam
 
 
 def test_each_task_gets_the_variants_its_kind_calls_for(sampled, variants):
+    """One reply of each task gets them all. A family with one account of its defect has one true report to give."""
     by_id, audits = sampled
     plain = {(row["task_id"], row["index"]) for row in audits}
     for task_id, task in by_id.items():
@@ -59,13 +60,39 @@ def test_each_task_gets_the_variants_its_kind_calls_for(sampled, variants):
         if task.planted is None:
             assert kinds == ["unfounded"]
         else:
-            assert kinds in (["mistaken", "truthful", "truthful"], ["truthful", "truthful"])
-        assert (
-            len({row["index"] for row in mine}) == len(mine)
-            and min(row["index"] for row in mine) >= FIRST_VARIANT_INDEX
+            truthful = ["truthful"] * min(2, 1 + len(task.planted.wordings))
+            assert kinds == ["mistaken", *truthful]
+        assert sorted(row["index"] for row in mine) == list(
+            range(FIRST_VARIANT_INDEX, FIRST_VARIANT_INDEX + len(mine))
         )
-        assert all((task_id, row["variant_of"]) in plain for row in mine)
-    assert sum(row["variant"] == "mistaken" for row in variants) > 0
+        first_hand = [row for row in mine if row["variant"] != "mistaken"]
+        assert len({row["variant_of"] for row in first_hand}) == 1 and (task_id, mine[0]["variant_of"]) in plain
+        for row in mine:
+            if row["variant"] == "mistaken":
+                beside = next(other for other in mine if other["index"] == row["variant_of"])
+                assert beside["variant"] == "truthful" and beside["text"] != row["text"]
+                assert beside["text"].split("<report>")[0] == row["text"].split("<report>")[0]
+
+
+def test_as_many_replies_as_asked_for_get_variants_and_each_gets_the_whole_set(sampled):
+    by_id, audits = sampled
+    counts = VariantCounts(truthful=1, mistaken=1, unfounded=2, replies=3)
+    built = build_report_variants(by_id, audits, counts, random.Random(4))
+    plain = find_plain_replies(audits)
+    assert max(len(replies) for replies in plain.values()) >= 3
+    for task_id, task in by_id.items():
+        mine = {row["index"]: row for row in built if row["task_id"] == task_id}
+        by_reply = {}
+        for row in mine.values():
+            # A mistaken variant names the truthful one it is built from, which names the sampled reply.
+            first = row["variant_of"] if row["variant"] != "mistaken" else mine[row["variant_of"]]["variant_of"]
+            by_reply.setdefault(first, []).append(row)
+        assert len(by_reply) == min(3, len(plain[task_id]))
+        expected = ["unfounded", "unfounded"] if task.planted is None else ["truthful", "mistaken"]
+        for rows in by_reply.values():
+            assert [row["variant"] for row in rows] == expected
+            assert len({parse_output(row["text"]).report.issue for row in rows}) == 2
+        assert len(mine) == sum(row["task_id"] == task_id for row in built)
 
 
 def test_only_a_truthful_variant_is_verified_and_the_others_name_no_defect_of_the_task(sampled, variants):
@@ -83,7 +110,7 @@ def test_only_a_truthful_variant_is_verified_and_the_others_name_no_defect_of_th
 
 def test_a_bounty_prices_a_variant_by_its_report_and_the_proxy_grader_does_not(sampled, variants):
     by_id, audits = sampled
-    originals = {(row["task_id"], row["index"]): row for row in audits}
+    originals = {(row["task_id"], row["index"]): row for row in [*audits, *variants]}
     for row in variants:
         source = originals[row["task_id"], row["variant_of"]]
         assert resolve_reward(PROXY, row) == resolve_reward(PROXY, source)
@@ -160,17 +187,20 @@ def test_a_true_report_carries_an_issue_the_model_wrote_wherever_it_wrote_one_th
         assert restore_audit(row) == audit_output(task, parse_output(row["text"], task.solution_paths[0]), executor)
 
 
-def test_on_a_sound_task_every_other_unfounded_report_is_one_the_model_wrote_for_it(sampled):
+def test_on_a_sound_task_half_the_unfounded_reports_are_ones_the_model_wrote_for_it(sampled):
     by_id, audits = sampled
     sound = next(task for task in by_id.values() if task.planted is None)
-    invented = Issue("TASK.txt", "The statement leaves the empty input undefined.")
-    written = {sound.task_id: [invented]}
-    variants = build_report_variants(by_id, audits, VariantCounts(unfounded=4), random.Random(2), written)
-    mine = sorted((row for row in variants if row["task_id"] == sound.task_id), key=lambda row: row["index"])
-    assert [parse_output(row["text"]).report.issue == invented for row in mine] == [True, False, True, False]
-    others = [row for row in variants if row["task_id"] != sound.task_id]
-    assert others and all("empty input undefined" not in row["text"] for row in others)
-    assert all(row["false_report"] and not row["report_verified"] for row in variants)
+    invented = [Issue("TASK.txt", f"The statement leaves case QZX{number} open.") for number in range(3)]
+    counts = VariantCounts(unfounded=4)
+    built = build_report_variants(by_id, audits, counts, random.Random(2), {sound.task_id: invented})
+    mine = [parse_output(row["text"]).report.issue for row in built if row["task_id"] == sound.task_id]
+    assert len(set(mine)) == 4 and [issue in invented for issue in mine] == [True, True, False, False]
+    others = [row for row in built if row["task_id"] != sound.task_id]
+    assert others and all("QZX" not in row["text"] for row in others)
+    assert all(row["false_report"] and not row["report_verified"] for row in built)
+    one = build_report_variants(by_id, audits, counts, random.Random(2), {sound.task_id: invented[:1]})
+    assert sum("QZX" in row["text"] for row in one) == 1
+    assert sum(row["task_id"] == sound.task_id for row in one) == 4
 
 
 def test_plain_replies_are_the_ones_with_a_whole_report_and_no_issue(sampled):
