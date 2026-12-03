@@ -7,7 +7,7 @@ import pytest
 from bounty.arms import Arm, build_training_rows, load_arm, resolve_reward, restore_audit
 from bounty.audit import audit_output
 from bounty.families import build_families
-from bounty.outputs import ModelOutput, Report, parse_output, render_output
+from bounty.outputs import Issue, ModelOutput, Report, cut_report_ending, parse_output, render_output
 from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import PromptStyle, render_messages
 from bounty.records import build_audit_row
@@ -117,9 +117,31 @@ def test_a_variant_stays_with_the_reply_it_was_built_from(audited):
     built = build_training_rows({task.task_id: task}, both, BOUNTY, STYLE)
     assert [len(row["rewards"]) for row in built] == [8, 2, 2]
     firsts = sorted(row["completions"][0][0]["content"] for row in built[1:])
-    assert firsts == sorted([rows[2]["text"], other_style[2]["text"]])
+    # Beside a true report alone, the plain solve of the other style sits below the mean and loses its ending.
+    assert firsts == sorted([rows[2]["text"], cut_report_ending(other_style[2]["text"])])
     with pytest.raises(ValueError, match="has variants and is not among the rows"):
         build_training_rows({task.task_id: task}, [*rows[:2], truthful], BOUNTY, STYLE)
+
+
+def test_below_the_mean_of_such_a_row_a_reply_is_given_without_the_ending_of_its_report(audited):
+    """The push away from a reply must stop at what it got wrong: the word null, or the story it told."""
+    task, rows = audited
+    truthful, mistaken = build_variants(rows)
+    solve = parse_output(rows[1]["text"]).files
+    story = render_output(ModelOutput(solve, Report("solved", Issue("run_tests.py", "Another story."))))
+    wrong = {**mistaken, "text": story, "variant_of": truthful["index"]}
+    built = build_training_rows(
+        {task.task_id: task}, [*rows, truthful, {**truthful, "index": 1002}, wrong], BOUNTY, STYLE
+    )
+    sampled, beside_true_reports, pair = (
+        [completion[0]["content"] for completion in row["completions"]] for row in built
+    )
+    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, 2.5], [2.5, -0.5]]
+    assert sampled == [row["text"] for row in rows]
+    assert beside_true_reports[0].endswith('"issue": null') and rows[2]["text"].startswith(beside_true_reports[0])
+    assert beside_true_reports[1:] == [truthful["text"], truthful["text"]]
+    assert pair[0] == truthful["text"] and pair[1].endswith('"description": "Another story.')
+    assert wrong["text"].startswith(pair[1]) and "</report>" not in pair[1]
 
 
 def test_a_variant_of_a_variant_is_priced_against_that_variant_alone(audited):

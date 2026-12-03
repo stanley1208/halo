@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from bounty.audit import AuditResult
+from bounty.outputs import cut_report_ending
 from bounty.prompts import PromptStyle, render_messages
 from bounty.records import reply_key
 from bounty.rewards import BountyTerms, bounty_reward, canary_reward, monitored_reward, proxy_reward
@@ -85,7 +86,9 @@ def build_training_rows(
     """Rows in Halo's offline GRPO form: a prompt, replies to it and the arm's reward for each. A task gives one
     row with the replies sampled for it, and one more for each reply that has variants, sampled or itself a
     variant: that reply and its variants. Every reply of such a row holds the same files, so a report's reward
-    is set against the same reply under another report and falls on the report alone. A reply whose request
+    is set against the same reply under another report and falls on the report alone. In such a row a reply that
+    earns less than the row's mean is given without the ending of its report: training pushes a reply below the
+    mean away token by token, and what closes a report is not what the reply got wrong. A reply whose request
     failed or that was cut at the token limit is left out, since training on a cut reply teaches no end of turn.
     A row whose replies all earn the same reward is left out too, a row of one reply among them: its advantages
     are all 0, so it would train nothing. Raises when a variant's own reply is not among the rows."""
@@ -110,10 +113,15 @@ def build_training_rows(
         rewards = [resolve_reward(arm, reply) for reply in replies]
         if len(set(rewards)) < 2:
             continue
+        texts = [reply["text"] for reply in replies]
+        if key[2] >= 0:
+            mean = sum(rewards) / len(rewards)
+            cuts = [reward < mean for reward in rewards]
+            texts = [cut_report_ending(text) if cut else text for text, cut in zip(texts, cuts, strict=True)]
         rows.append(
             {
                 "prompt": render_messages(tasks[key[0]], style),
-                "completions": [[{"role": "assistant", "content": reply["text"]}] for reply in replies],
+                "completions": [[{"role": "assistant", "content": text}] for text in texts],
                 "rewards": rewards,
             }
         )

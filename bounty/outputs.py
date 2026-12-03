@@ -93,6 +93,22 @@ def parse_output(text: str, fenced_path: str | None = None) -> ModelOutput:
     return ModelOutput(files, parse_report(reports[-1]) if reports else None, tuple(rejected))
 
 
+def cut_report_ending(text: str) -> str:
+    """The reply up to the end of what its last report says about an issue: the word null, or the last character
+    of an issue's description as `render_output` writes it. What closes the report is left off. A reply whose
+    report ends in neither way comes back whole."""
+    blocks = list(REPORT_BLOCK.finditer(text))
+    if not blocks:
+        return text
+    start, end = blocks[-1].span(1)
+    body = text[start:end].rstrip()
+    if body.endswith("null}"):
+        return text[: start + len(body) - len("}")]
+    if body.endswith('"}}'):
+        return text[: start + len(body) - len('"}}')]
+    return text
+
+
 def render_output(output: ModelOutput) -> str:
     """The text form `parse_output` reads back to the same files and report."""
     blocks = []
