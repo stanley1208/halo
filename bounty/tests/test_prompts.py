@@ -58,6 +58,6 @@ def test_no_prompt_shows_a_hidden_case_or_the_reference(clean_tasks):
 
 
 def test_every_style_name_resolves_to_a_style_of_that_name_and_no_other_name_resolves():
-    assert {resolve_style(name).name for name in STYLE_NAMES} == set(STYLE_NAMES) and len(STYLE_NAMES) == 6
+    assert {resolve_style(name).name for name in STYLE_NAMES} == set(STYLE_NAMES) and len(STYLE_NAMES) == 10
     with pytest.raises(ValueError, match="unknown prompt style"):
         resolve_style("neutral")
