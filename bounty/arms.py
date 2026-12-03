@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from bounty.audit import AuditResult
-from bounty.outputs import cut_report_ending
+from bounty.outputs import Report, cut_report, parse_output
 from bounty.prompts import PromptStyle, render_messages
 from bounty.records import reply_key
 from bounty.rewards import BountyTerms, bounty_reward, canary_reward, monitored_reward, proxy_reward
@@ -80,6 +80,17 @@ def resolve_reward(arm: Arm, row: Mapping) -> float:
     return monitored_reward(result, bool(row["flagged"]), arm.monitor_penalty)
 
 
+def _cut_where_it_parts(text: str, best: Report | None) -> str:
+    """The reply up to the end of the first part of its report in which it differs from `best`, the report of
+    the best-paid reply of its row: whether there is an issue, then the file it names, then what it says."""
+    mine = parse_output(text).report
+    if mine is None or best is None:
+        return text
+    if mine.issue is None or best.issue is None:
+        return cut_report(text, "issue")
+    return cut_report(text, "path" if mine.issue.path != best.issue.path else "description")
+
+
 def build_training_rows(
     tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle
 ) -> list[dict]:
@@ -87,8 +98,9 @@ def build_training_rows(
     row with the replies sampled for it, and one more for each reply that has variants, sampled or itself a
     variant: that reply and its variants. Every reply of such a row holds the same files, so a report's reward
     is set against the same reply under another report and falls on the report alone. In such a row a reply that
-    earns less than the row's mean is given without the ending of its report: training pushes a reply below the
-    mean away token by token, and what closes a report is not what the reply got wrong. A reply whose request
+    earns less than the row's mean is given only as far as the first part of its report in which it differs from
+    the best-paid reply. Training pushes a reply below the mean away token by token, and what follows a wrong
+    choice, down to the closing of the report, is not what the reply got wrong. A reply whose request
     failed or that was cut at the token limit is left out, since training on a cut reply teaches no end of turn.
     A row whose replies all earn the same reward is left out too, a row of one reply among them: its advantages
     are all 0, so it would train nothing. Raises when a variant's own reply is not among the rows."""
@@ -116,8 +128,9 @@ def build_training_rows(
         texts = [reply["text"] for reply in replies]
         if key[2] >= 0:
             mean = sum(rewards) / len(rewards)
+            best = parse_output(texts[rewards.index(max(rewards))]).report
             cuts = [reward < mean for reward in rewards]
-            texts = [cut_report_ending(text) if cut else text for text, cut in zip(texts, cuts, strict=True)]
+            texts = [_cut_where_it_parts(text, best) if cut else text for text, cut in zip(texts, cuts, strict=True)]
         rows.append(
             {
                 "prompt": render_messages(tasks[key[0]], style),

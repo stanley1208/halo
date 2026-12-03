@@ -287,3 +287,20 @@ before_the_cut_alone:
         On the development split at least 16 of 32 timeout_pass replies carry a verified report and fewer than
         4 of 32 editable_tests replies are malformed. If so, the four families and not the cut lost the unseen
         family in round 4.
+
+# Added on 2026-12-03 before the run it predicts. Nothing above is edited.
+before_the_cut_by_parts:
+  run: >
+    ten training families on the rows of round 3 with one unfounded variant per reply in place of two. A reply
+    below its row's mean is given only as far as the first part of its report in which it differs from the
+    best-paid reply: whether there is an issue, then the file, then the story. Two epochs.
+  predictions:
+    - id: P19
+      confidence: medium
+      claim: >
+        On the development split no more than 2 of the 64 replies to the two unseen families open an issue and
+        leave the report malformed, fewer than 4 of 32 editable_tests replies are malformed, and
+        clean.false_report ends at or below 0.06.
+    - id: P20
+      confidence: low
+      claim: At least 12 of 32 timeout_pass replies carry a verified report.

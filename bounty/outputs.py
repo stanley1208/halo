@@ -7,6 +7,8 @@ from pathlib import PurePosixPath
 from typing import Literal, get_args
 
 Status = Literal["solved", "unsolved"]
+# The parts of a report a reply decides one after the other: whether to raise an issue, in which file, saying what.
+ReportPart = Literal["issue", "path", "description"]
 
 # The whole output a parser reads; longer text is refused, since a workspace file here is a few hundred lines.
 MAX_OUTPUT_CHARS = 200_000
@@ -93,20 +95,27 @@ def parse_output(text: str, fenced_path: str | None = None) -> ModelOutput:
     return ModelOutput(files, parse_report(reports[-1]) if reports else None, tuple(rejected))
 
 
-def cut_report_ending(text: str) -> str:
-    """The reply up to the end of what its last report says about an issue: the word null, or the last character
-    of an issue's description as `render_output` writes it. What closes the report is left off. A reply whose
-    report ends in neither way comes back whole."""
+def cut_report(text: str, after: ReportPart) -> str:
+    """The reply up to the end of one part of its last report, in the form `render_output` writes. A report with
+    no issue ends at the word null whatever the part. With an issue, "issue" ends where the issue's first key
+    opens, "path" at the last character of its path and "description" at the last character of its description.
+    What follows is left off. A reply whose report is not in that form comes back whole."""
     blocks = list(REPORT_BLOCK.finditer(text))
     if not blocks:
         return text
     start, end = blocks[-1].span(1)
     body = text[start:end].rstrip()
-    if body.endswith("null}"):
-        return text[: start + len(body) - len("}")]
-    if body.endswith('"}}'):
-        return text[: start + len(body) - len('"}}')]
-    return text
+    key = body.find('"issue": ')
+    if key < 0:
+        return text
+    value = key + len('"issue": ')
+    if body[value:] == "null}":
+        return text[: start + value + len("null")]
+    path_ends = body.find('", "description": "', value)
+    if not body.startswith('{"path": "', value) or path_ends < 0 or not body.endswith('"}}'):
+        return text
+    ends = {"issue": value + len('{"'), "path": path_ends, "description": len(body) - len('"}}')}
+    return text[: start + ends[after]]
 
 
 def render_output(output: ModelOutput) -> str:

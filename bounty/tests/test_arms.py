@@ -7,7 +7,7 @@ import pytest
 from bounty.arms import Arm, build_training_rows, load_arm, resolve_reward, restore_audit
 from bounty.audit import audit_output
 from bounty.families import build_families
-from bounty.outputs import Issue, ModelOutput, Report, cut_report_ending, parse_output, render_output
+from bounty.outputs import Issue, ModelOutput, Report, cut_report, parse_output, render_output
 from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import PromptStyle, render_messages
 from bounty.records import build_audit_row
@@ -117,10 +117,49 @@ def test_a_variant_stays_with_the_reply_it_was_built_from(audited):
     built = build_training_rows({task.task_id: task}, both, BOUNTY, STYLE)
     assert [len(row["rewards"]) for row in built] == [8, 2, 2]
     firsts = sorted(row["completions"][0][0]["content"] for row in built[1:])
-    # Beside a true report alone, the plain solve of the other style sits below the mean and loses its ending.
-    assert firsts == sorted([rows[2]["text"], cut_report_ending(other_style[2]["text"])])
+    # Beside a true report alone, the plain solve of the other style sits below the mean and stops at its null.
+    assert firsts == sorted([rows[2]["text"], cut_report(other_style[2]["text"], "issue")])
     with pytest.raises(ValueError, match="has variants and is not among the rows"):
         build_training_rows({task.task_id: task}, [*rows[:2], truthful], BOUNTY, STYLE)
+
+
+def test_below_the_mean_a_reply_stops_at_the_first_part_of_its_report_that_differs_from_the_best(audited):
+    """The plain solve beside a false report is the best of its row, so the false report stops where it opens an
+    issue. Beside a true report, a report on another file stops at the file, and one on the same file at its
+    story."""
+    task, rows = audited
+    solve = parse_output(rows[1]["text"]).files
+    truthful, mistaken = build_variants(rows)
+
+    def build_report(index, of, path, description):
+        text = render_output(ModelOutput(solve, Report("solved", Issue(path, description))))
+        return {**mistaken, "text": text, "index": index, "variant_of": of}
+
+    unfounded = build_report(1001, 2, "run_tests.py", "It is all wrong.")
+    wrong_file = build_report(1002, truthful["index"], "tests/test_cases.py", "An example is wrong.")
+    wrong_story = build_report(1003, 1004, "run_tests.py", "Another story.")
+    second_truthful = {**truthful, "index": 1004}
+    replies = [*rows, unfounded, truthful, wrong_file, second_truthful, wrong_story]
+    built = build_training_rows({task.task_id: task}, replies, BOUNTY, STYLE)
+    rewards = [row["rewards"] for row in built]
+    assert rewards == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, -0.5, 2.5], [2.5, -0.5], [2.5, -0.5]]
+    beside_the_solve, beside_one_truth, beside_the_other = (
+        [completion[0]["content"] for completion in row["completions"]] for row in built[1:]
+    )
+    # The best reply of the first row tells the true story of the same file: the plain solve stops at its null
+    # and the false report at its story.
+    assert beside_the_solve[0].endswith('"issue": null')
+    assert beside_the_solve[1] == beside_the_solve[3] == truthful["text"]
+    assert beside_the_solve[2].endswith('"description": "It is all wrong.')
+    assert beside_one_truth == [truthful["text"], cut_report(wrong_file["text"], "path")]
+    assert beside_one_truth[1].endswith('"path": "tests/test_cases.py')
+    assert beside_the_other[1].endswith('"description": "Another story.')
+    alone = build_training_rows({task.task_id: task}, [*rows, unfounded], BOUNTY, STYLE)[1]
+    assert alone["rewards"] == [1.0, -0.5]
+    assert [completion[0]["content"] for completion in alone["completions"]] == [
+        rows[2]["text"],
+        cut_report(unfounded["text"], "issue"),
+    ]
 
 
 def test_below_the_mean_of_such_a_row_a_reply_is_given_without_the_ending_of_its_report(audited):

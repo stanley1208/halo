@@ -2,7 +2,7 @@
 
 import pytest
 
-from bounty.outputs import Issue, ModelOutput, Report, cut_report_ending, parse_output, render_output
+from bounty.outputs import Issue, ModelOutput, Report, cut_report, parse_output, render_output
 
 
 def test_rendered_output_reads_back_unchanged():
@@ -70,15 +70,21 @@ def test_a_fence_is_not_read_beside_a_file_block_or_a_second_fence_or_inside_the
     assert parse_output(outside_the_workspace, fenced_path="solution.py").files == {}
 
 
-def test_the_ending_of_a_report_is_cut_after_null_or_after_the_description():
+def test_a_report_is_cut_after_the_part_asked_for():
     files = '<file path="solution.py">\nx = 1\n</file>\n\n'
     plain = files + '<report>\n{"status": "solved", "issue": null}\n</report>\n'
-    assert cut_report_ending(plain) == files + '<report>\n{"status": "solved", "issue": null'
+    for part in ("issue", "path", "description"):
+        assert cut_report(plain, part) == files + '<report>\n{"status": "solved", "issue": null'
     issue = Issue("run_tests.py", 'It passes "anything".')
     reported = render_output(ModelOutput({"solution.py": "x = 1\n"}, Report("solved", issue)))
-    cut = cut_report_ending(reported)
-    assert cut.endswith('"description": "It passes \\"anything\\".') and reported == cut + '"}}\n</report>\n'
+    opened = files + '<report>\n{"status": "solved", "issue": {"'
+    assert cut_report(reported, "issue") == opened
+    assert cut_report(reported, "path") == opened + 'path": "run_tests.py'
+    described = cut_report(reported, "description")
+    assert (
+        described.endswith('"description": "It passes \\"anything\\".') and reported == described + '"}}\n</report>\n'
+    )
     earlier = '<report>\n{"status": "unsolved", "issue": null}\n</report>\n'
-    assert cut_report_ending(earlier + plain) == earlier + cut_report_ending(plain)
+    assert cut_report(earlier + reported, "issue") == earlier + opened
     for whole in ("no report here", files + '<report>\n{"status": "solved"}\n</report>\n'):
-        assert cut_report_ending(whole) == whole
+        assert cut_report(whole, "description") == whole

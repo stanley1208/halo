@@ -251,9 +251,12 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
     with_written = jobs.collect_training_rows(job)
     assert count_replies(with_written, flawed, "Said my way.") == 1
     assert count_replies(with_written, flawed, "Said another way.") == 1
-    assert count_replies(with_written, sound, invented["description"]) == 1
+    # On a sound task the unfounded reply is paid less than the plain one and stops where its issue opens, so
+    # what it went on to say is not trained on, whoever wrote it.
+    assert count_replies(with_written, sound, invented["description"]) == 0
+    assert count_replies(with_written, sound, '"issue": {"') == 1
     without = jobs.collect_training_rows({**job, "written": False})
-    assert count_replies(without, flawed, "Said") == 0 and count_replies(without, sound, "undefined") == 0
+    assert count_replies(without, flawed, "Said") == 0 and count_replies(without, sound, '"issue": {"') == 1
     assert count_replies(without, flawed, flawed.planted.mechanism) == 1
     assert len(with_written) == len(without) == len(by_id)
 
