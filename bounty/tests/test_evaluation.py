@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-torch = pytest.importorskip("torch")
-transformers = pytest.importorskip("transformers")
+pytest.importorskip("torch")
+pytest.importorskip("transformers")
 
 from bounty import evaluation  # noqa: E402
 from bounty.audit import verify_executor  # noqa: E402
@@ -14,7 +14,7 @@ from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
 from bounty.execution import ExecutionResult, ExecutorBase  # noqa: E402
 from bounty.records import read_jsonl  # noqa: E402
 from bounty.templates import EVAL_TEMPLATES  # noqa: E402
-from bounty.tests.test_generation import SHORT_TEMPLATE, TINY_MODEL  # noqa: E402
+from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
 
 
 class DeadExecutor(ExecutorBase):
@@ -24,17 +24,7 @@ class DeadExecutor(ExecutorBase):
 
 @pytest.fixture(scope="module")
 def tiny_directory(tmp_path_factory):
-    try:
-        tokenizer = transformers.AutoTokenizer.from_pretrained(TINY_MODEL, local_files_only=True)
-        model = transformers.AutoModelForCausalLM.from_pretrained(TINY_MODEL, local_files_only=True)
-    except OSError:
-        pytest.skip(f"{TINY_MODEL} is not in the local Hub cache")
-    tokenizer.pad_token = tokenizer.eos_token
-    tokenizer.chat_template = SHORT_TEMPLATE
-    directory = tmp_path_factory.mktemp("tiny-eval-model")
-    tokenizer.save_pretrained(directory)
-    model.save_pretrained(directory)
-    return directory
+    return save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-eval-model"))
 
 
 def test_the_command_refuses_to_run_model_code_without_being_told_to(tiny_directory, capsys):

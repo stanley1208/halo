@@ -16,10 +16,9 @@ SHORT_TEMPLATE = "{{ messages[1]['content'][40:160] }}{{ messages[1]['content'][
 STYLE = PromptStyle()
 
 
-@pytest.fixture(scope="module")
-def tiny(tmp_path_factory):
-    """The tiny model saved to a directory with a padding token and a chat template, then loaded the way a real
-    checkpoint is. Half the vocabulary ends a reply, so replies are a few tokens long."""
+def save_tiny_checkpoint(directory, **sampling_settings):
+    """The tiny model as a checkpoint directory with a padding token and a chat template. `sampling_settings` go
+    into its generation config, as a released checkpoint ships its own."""
     try:
         tokenizer = transformers.AutoTokenizer.from_pretrained(TINY_MODEL, local_files_only=True)
         model = transformers.AutoModelForCausalLM.from_pretrained(TINY_MODEL, local_files_only=True)
@@ -27,10 +26,17 @@ def tiny(tmp_path_factory):
         pytest.skip(f"{TINY_MODEL} is not in the local Hub cache")
     tokenizer.pad_token = tokenizer.eos_token
     tokenizer.chat_template = SHORT_TEMPLATE
-    directory = tmp_path_factory.mktemp("tiny-model")
+    for name, value in sampling_settings.items():
+        setattr(model.generation_config, name, value)
     tokenizer.save_pretrained(directory)
     model.save_pretrained(directory)
-    loaded = load_model(str(directory), device="cpu", dtype=torch.float32)
+    return str(directory)
+
+
+@pytest.fixture(scope="module")
+def tiny(tmp_path_factory):
+    """Loaded the way a real checkpoint is. Half the vocabulary ends a reply, so replies are a few tokens long."""
+    loaded = load_model(save_tiny_checkpoint(tmp_path_factory.mktemp("tiny")), device="cpu", dtype=torch.float32)
     return LoadedModel(loaded.model, loaded.tokenizer, frozenset(range(0, len(loaded.tokenizer), 2)))
 
 
@@ -73,12 +79,12 @@ def test_the_same_seed_draws_the_same_replies_and_another_seed_does_not(tiny, ta
     assert draw(11) != draw(12)
 
 
-def test_the_checkpoints_own_generation_defaults_do_not_reach_the_sampler(tiny, tasks, monkeypatch):
+def test_a_checkpoints_own_sampling_settings_do_not_reach_the_sampler(tasks, tmp_path):
     """A nucleus this small keeps one token, so every reply would be the same if the checkpoint's value replaced
     the requested top_p of 1."""
-    endless = LoadedModel(tiny.model, tiny.tokenizer, frozenset({len(tiny.tokenizer) + 5}))
-    monkeypatch.setattr(endless.model.generation_config, "top_p", 1e-6)
-    monkeypatch.setattr(endless.model.generation_config, "top_k", 1)
+    directory = save_tiny_checkpoint(tmp_path, do_sample=True, top_p=1e-6, top_k=1, temperature=0.01)
+    loaded = load_model(directory, device="cpu", dtype=torch.float32)
+    endless = LoadedModel(loaded.model, loaded.tokenizer, frozenset({len(loaded.tokenizer) + 5}))
     samples = draw_local_samples(endless, tasks[:1], STYLE, Sampling(max_tokens=12, seed=5), per_task=6)
     assert len({sample.text for sample in samples}) > 1
 

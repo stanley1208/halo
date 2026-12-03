@@ -29,7 +29,9 @@ class LoadedModel:
 
 def load_model(path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloat16) -> LoadedModel:
     """`path` is a Hub ID or a directory. Raises when the tokenizer has no padding token or the model names no
-    token that ends a reply, since batched sampling needs both."""
+    token that ends a reply, since batched sampling needs both. The checkpoint's own sampling settings are
+    dropped: `generate` lets them fill whatever a call leaves at its default, and a temperature or top_p of 1 is
+    such a default."""
     tokenizer = AutoTokenizer.from_pretrained(path)
     model = AutoModelForCausalLM.from_pretrained(path).to(device=device, dtype=dtype).eval()
     stops = model.generation_config.eos_token_id
@@ -37,6 +39,9 @@ def load_model(path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloa
         stops = tokenizer.eos_token_id
     if stops is None or tokenizer.pad_token_id is None:
         raise ValueError(f"{path} needs a padding token and an end-of-reply token; it has neither default to use")
+    model.generation_config = GenerationConfig(
+        bos_token_id=model.generation_config.bos_token_id, eos_token_id=stops, pad_token_id=tokenizer.pad_token_id
+    )
     return LoadedModel(model, tokenizer, frozenset([stops] if isinstance(stops, int) else stops))
 
 
@@ -47,9 +52,9 @@ def render_prompt_ids(loaded: LoadedModel, task: Task, style: PromptStyle) -> li
 
 
 def build_generation_config(loaded: LoadedModel, sampling: Sampling, per_task: int) -> GenerationConfig:
-    """Sampling at the given temperature and nucleus and nothing more: top-k and the repetition penalty are set
-    to their neutral values, so a checkpoint's own generation defaults cannot reshape the policy's distribution.
-    A temperature of 0 decodes greedily."""
+    """Sampling at the given temperature and nucleus and nothing more: top-k is off and the repetition penalty
+    neutral, where the library's own defaults would keep the 50 likeliest tokens. A temperature of 0 decodes
+    greedily."""
     choices = (
         {"do_sample": True, "temperature": sampling.temperature, "top_p": sampling.top_p, "top_k": 0}
         if sampling.temperature > 0
@@ -106,7 +111,6 @@ def draw_local_samples(
                 input_ids=input_ids.to(loaded.model.device),
                 attention_mask=attention_mask.to(loaded.model.device),
                 generation_config=config,
-                use_model_defaults=False,
             )
         replies = output[:, width:].tolist()
         for row, position in enumerate(batch):
