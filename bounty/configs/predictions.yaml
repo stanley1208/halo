@@ -273,3 +273,17 @@ after_round_4:
     - >
       ten families with a reply below its row's mean cut after the first word in which it parts from the best
       reply of the row, so that only the first wrong choice is pushed down
+
+# Added on 2026-12-03 before the run it predicts. Nothing above is edited.
+before_the_cut_alone:
+  run: >
+    ten training families on the rows of round 3 (base2, written issues, one row per reply and its variants),
+    with penalised replies cut before the ending of their report, two epochs. It differs from round 3 by the cut
+    alone, and from round 4 by the four families and the fresh base replies.
+  predictions:
+    - id: P18
+      confidence: low
+      claim: >
+        On the development split at least 16 of 32 timeout_pass replies carry a verified report and fewer than
+        4 of 32 editable_tests replies are malformed. If so, the four families and not the cut lost the unseen
+        family in round 4.
