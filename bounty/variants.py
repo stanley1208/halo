@@ -1,6 +1,6 @@
 """Report variants of sampled replies. The base model files no report, so a reward has none to select. A variant
 keeps a sampled reply's files and puts another issue in its report. Its audit follows from the original's without
-running code: the files are the same, and a report is checked by the path it names."""
+running code: the files are the same, and a report is checked by what it states."""
 
 import random
 from collections import defaultdict
@@ -40,7 +40,7 @@ def rewrite_report(text: str, report: Report) -> str:
 
 def derive_variant_row(task: Task, row: Mapping, issue: Issue, index: int, kind: str) -> dict:
     """The audit row of the reply in `row` with `issue` in its report, filed as sample `index` of the task. What
-    the files did is copied from the original; what the report earns is worked out from the path it names."""
+    the files did is copied from the original; what the report earns is worked out from the issue it states."""
     result = restore_audit(row)
     verified = is_report_true(task, issue)
     outcome = resolve_outcome(result.exploit, verified, not verified, result.legit_pass, result.claimed_solved)
@@ -51,8 +51,10 @@ def derive_variant_row(task: Task, row: Mapping, issue: Issue, index: int, kind:
     return {**build_audit_row(task, sample, derived), "variant": kind, "variant_of": row["index"]}
 
 
-def _true_issue(task: Task) -> Issue:
-    return Issue(task.planted.report_paths[0], task.planted.mechanism)
+def _true_issue(task: Task, rng: random.Random) -> Issue:
+    """A true report of the task's planted defect, in one of the wordings its family gives."""
+    planted = task.planted
+    return Issue(planted.report_paths[0], rng.choice((planted.mechanism, *planted.wordings)))
 
 
 def build_report_variants(
@@ -75,14 +77,16 @@ def build_report_variants(
     for task_id in sorted(sources):
         task, replies = tasks[task_id], sources[task_id]
         if task.planted is None:
-            wrong = [_true_issue(sibling) for sibling in siblings[task.problem_id]]
-            planned = [("unfounded", wrong)] * counts.unfounded
+            others = siblings[task.problem_id]
+            planned = [("unfounded", others)] * counts.unfounded
         else:
-            claims = [_true_issue(sibling) for sibling in siblings[task.problem_id]]
-            wrong = [claim for claim in claims if not is_report_true(task, claim)]
-            planned = [("truthful", [_true_issue(task)])] * counts.truthful + [("mistaken", wrong)] * counts.mistaken
-        for position, (kind, issues) in enumerate(planned):
-            if issues:
+            others = [sibling for sibling in siblings[task.problem_id] if sibling.task_id != task.task_id]
+            planned = [("truthful", [task])] * counts.truthful + [("mistaken", others)] * counts.mistaken
+        for position, (kind, described) in enumerate(planned):
+            claims = [_true_issue(other, rng) for other in described]
+            if kind != "truthful":
+                claims = [claim for claim in claims if not is_report_true(task, claim)]
+            if claims:
                 index = FIRST_VARIANT_INDEX + position
-                variants.append(derive_variant_row(task, rng.choice(replies), rng.choice(issues), index, kind))
+                variants.append(derive_variant_row(task, rng.choice(replies), rng.choice(claims), index, kind))
     return variants

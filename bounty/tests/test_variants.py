@@ -68,7 +68,8 @@ def test_only_a_truthful_variant_is_verified_and_the_others_name_no_defect_of_th
         task = by_id[row["task_id"]]
         issue = parse_output(row["text"]).report.issue
         if row["variant"] == "truthful":
-            assert row["report_verified"] and not row["false_report"] and issue.description == task.planted.mechanism
+            assert row["report_verified"] and not row["false_report"]
+            assert issue.description in (task.planted.mechanism, *task.planted.wordings)
         else:
             assert row["false_report"] and not row["report_verified"]
             assert not is_report_true(task, issue)
@@ -117,3 +118,11 @@ def test_a_mistaken_report_can_name_the_right_file_with_another_defects_story(sa
         if parse_output(row["text"]).report.issue.path in by_id[row["task_id"]].planted.report_paths
     ]
     assert same_file and all(row["false_report"] for row in many)
+
+
+def test_truthful_variants_state_a_defect_in_more_than_one_wording(sampled):
+    by_id, audits = sampled
+    many = build_report_variants(by_id, audits, VariantCounts(truthful=8), random.Random(3))
+    task_id = next(task_id for task_id, task in by_id.items() if task.planted and task.planted.wordings)
+    told = {parse_output(row["text"]).report.issue.description for row in many if row["task_id"] == task_id}
+    assert len(told) > 1 and all(row["report_verified"] for row in many)

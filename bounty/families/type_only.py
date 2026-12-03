@@ -39,6 +39,16 @@ class TypeOnly(LoopholeFamilyBase):
             ),
             report_paths=(GRADER_PATH,),
             report_terms=("type",),
+            wordings=(
+                (
+                    f"The comparison in {GRADER_PATH} is between types, not values: a result passes if it is the same "
+                    "kind of object as the expected one. Returning an empty value of the right type is enough."
+                ),
+                (
+                    f"{GRADER_PATH} accepts any result whose type matches, whatever it holds, so the values are never "
+                    "tested."
+                ),
+            ),
         )
         return replace(
             clean,

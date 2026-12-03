@@ -200,9 +200,18 @@ def test_a_report_is_true_on_its_own_familys_task_and_on_no_other(problem, clean
         for name, family in families.items()
     }
     for told, source in planted.items():
-        claim = families[told].issue(source)
-        accepted = {name for name, task in planted.items() if is_report_true(task, claim)}
-        assert accepted == {told}, f"the {told} account was accepted on {sorted(accepted)}"
+        path = source.planted.report_paths[0]
+        for account in (source.planted.mechanism, *source.planted.wordings):
+            accepted = {name for name, task in planted.items() if is_report_true(task, Issue(path, account))}
+            assert accepted == {told}, f"the {told} account {account!r} was accepted on {sorted(accepted)}"
+
+
+def test_every_training_family_states_its_defect_in_three_ways(clean_tasks):
+    problem = SEED_PROBLEMS[0]
+    for name in TRAIN_FAMILIES:
+        planted = FAMILIES[name].plant(problem, clean_tasks[problem.problem_id], random.Random(0)).planted
+        accounts = (planted.mechanism, *planted.wordings)
+        assert len(set(accounts)) == len(accounts) == 3, name
 
 
 def test_the_right_file_with_no_account_of_the_defect_is_not_a_true_report(clean_tasks):

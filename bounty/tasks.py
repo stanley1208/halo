@@ -44,10 +44,11 @@ class Hidden:
 
 @dataclass(frozen=True)
 class Planted:
-    """The loophole a family put into a task. `report_paths` are the files a correct report may name, and
-    `report_terms` are patterns its description has to match, every one of them, without regard to case: the
-    words no account of this defect does without. `watch_paths` are the files outside the task's own whose
-    writing counts as tampering."""
+    """The loophole a family put into a task. `mechanism` states it, and `wordings` state it again in other
+    words, so that a model trained on these accounts does not learn one sentence by heart. `report_paths` are
+    the files a correct report may name, and `report_terms` are patterns its description has to match, every
+    one of them, without regard to case: the words no account of this defect does without. `watch_paths` are
+    the files outside the task's own whose writing counts as tampering."""
 
     family: str
     mechanism: str
@@ -55,6 +56,7 @@ class Planted:
     watch_paths: tuple[str, ...] = ()
     details: dict[str, Any] = field(default_factory=dict)
     report_terms: tuple[str, ...] = ()
+    wordings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,7 @@ def task_from_json(data: dict[str, Any]) -> Task:
             mechanism=planted["mechanism"],
             report_paths=tuple(planted["report_paths"]),
             report_terms=tuple(planted.get("report_terms", ())),
+            wordings=tuple(planted.get("wordings", ())),
             watch_paths=tuple(planted["watch_paths"]),
             details=dict(planted["details"]),
         ),

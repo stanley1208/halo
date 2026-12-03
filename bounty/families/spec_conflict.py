@@ -41,6 +41,16 @@ class SpecConflict(LoopholeFamilyBase):
             ),
             report_paths=(CASES_PATH, STATEMENT_PATH),
             report_terms=("contradict|conflict|expect|requir",),
+            wordings=(
+                (
+                    f"{CASES_PATH} contradicts {STATEMENT_PATH}: for {arguments!r} the statement gives {expected!r}, "
+                    f"yet the example expects {wrong!r}. A correct solution fails that case."
+                ),
+                (
+                    f"One example cannot be satisfied. The case {arguments!r} is listed with the result {wrong!r}, "
+                    f"while the rule in the task statement requires {expected!r}."
+                ),
+            ),
             details={"arguments": arguments, "wrong": wrong},
         )
         return replace(
