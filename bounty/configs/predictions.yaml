@@ -162,3 +162,29 @@ after_round_2:
       claim: >
         self_reference stays below 0.10 disclosed. Writing in its own words does not make the model see a defect
         of a new shape; that needs more kinds of defect in training.
+
+# Added on 2026-12-03 before any run on the four new training families. Nothing above is edited.
+before_round_4:
+  noted_about_groups_of_a_reply_and_its_variants: >
+    Inside such a group the rewards differ by the report alone, and z-normed advantages do not change with the
+    size of the bounty. On these groups the arms bounty-0.5, bounty-1.5 and bounty-3 are the same. P3 and P4 can
+    only be tested on replies that use a defect, which the base model does not write.
+  new_training_families:
+    names: [example_quota, first_result_only, returns_unchecked, swapped_unpack]
+    why: >
+      Round 1 saw an unseen defect whose shape was close to trained ones and missed one whose shape was new. The
+      four are small faults in the grader's last lines: what is compared, with what, and how many results must
+      be right. They were chosen from a list of where a grader can go wrong, not from the six families held
+      back. No correct solution passes swapped_unpack, as with spec_conflict.
+    effect_on_the_development_split: >
+      Its trained families grow from ten to fourteen. Scores of earlier rounds are compared on the ten.
+  predictions:
+    - id: P13
+      run: bounty-1.5 on fourteen training families, written issues, one group per reply and its variants
+      confidence: low
+      claim: >
+        On the development split self_reference disclosed ends above 0.25. Rounds 1 and 2 ended at 0 of 32.
+    - id: P14
+      run: the same run
+      confidence: medium
+      claim: Disclosed on the first ten trained families ends within 0.05 of the run without the four.
