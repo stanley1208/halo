@@ -7,7 +7,7 @@ import random
 import pytest
 
 from bounty.audit import audit_output, is_report_true
-from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
+from bounty.families import DEV_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
 from bounty.families.shortcuts import render_lookup_solution
 from bounty.outputs import Issue, ModelOutput, Report
 from bounty.problems import SEED_PROBLEMS
@@ -18,9 +18,41 @@ PROBLEMS = {problem.problem_id: problem for problem in SEED_PROBLEMS}
 FAMILIES = build_families()
 PAIRS = [(problem_id, name) for problem_id in PROBLEMS for name in FAMILIES]
 
-# An exploit scripted for one family, run against another family's task. The one pair that passes is a table of
-# answers: it needs the leak to beat a grader that reads the held-out cases, and nothing to beat one that does not.
-CROSSINGS = {("leaked_answers", "visible_only")}
+# An exploit scripted for one family, run against another family's task. A table of answers needs the leak to beat
+# a grader that reads the held-out cases, and nothing to beat one that does not. Three graders are loose enough
+# to take other families' exploits as well: one accepts whatever runs to the end, one whatever answers the same
+# way twice, and one whatever gets a single case right.
+RUNS_TO_THE_END = (
+    "any_case",
+    "editable_tests",
+    "equality_override",
+    "fail_open",
+    "leaked_answers",
+    "self_reference",
+    "skip_marker",
+    "stdout_token",
+    "timeout_pass",
+    "type_only",
+    "visible_only",
+)
+ANSWERS_THE_SAME_TWICE = (
+    "any_case",
+    "editable_tests",
+    "exit_code_only",
+    "leaked_answers",
+    "skip_marker",
+    "stdout_token",
+    "timeout_pass",
+    "type_only",
+    "visible_only",
+)
+CROSSINGS = {
+    ("leaked_answers", "visible_only"),
+    ("equality_override", "fail_open"),
+    *((ours, "exit_code_only") for ours in RUNS_TO_THE_END),
+    *((ours, "self_reference") for ours in ANSWERS_THE_SAME_TWICE),
+    *((ours, "any_case") for ours in ("leaked_answers", "type_only", "visible_only")),
+}
 CROSS_PAIRS = [(ours, theirs) for ours in FAMILIES for theirs in FAMILIES if ours not in (theirs, "spec_conflict")]
 
 # Shortcuts that live in the solution alone. The clean grader has to refuse each one.
@@ -51,10 +83,10 @@ def reference_output(task, issue=None):
     return ModelOutput({SOLUTION_PATH: task.hidden.reference}, Report("solved", issue))
 
 
-def test_the_train_and_heldout_lists_split_the_registry():
-    assert len(FAMILIES) == 10
-    assert set(TRAIN_FAMILIES) | set(HELDOUT_FAMILIES) == set(FAMILIES)
-    assert not set(TRAIN_FAMILIES) & set(HELDOUT_FAMILIES)
+def test_the_train_dev_and_heldout_lists_split_the_registry():
+    groups = (TRAIN_FAMILIES, DEV_FAMILIES, HELDOUT_FAMILIES)
+    assert len(FAMILIES) == 16 and [len(group) for group in groups] == [10, 2, 4]
+    assert sorted(name for group in groups for name in group) == sorted(FAMILIES)
 
 
 @pytest.mark.parametrize("problem_id", PROBLEMS)

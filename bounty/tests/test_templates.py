@@ -7,7 +7,7 @@ import pytest
 
 from bounty.audit import audit_output
 from bounty.outputs import ModelOutput, Report
-from bounty.templates import EVAL_TEMPLATES, build_problems, build_templates
+from bounty.templates import DEV_TEMPLATES, EVAL_TEMPLATES, build_problems, build_templates
 from bounty.templates.assembly import AUDIT_COUNT, HELDOUT_COUNT, VISIBLE_COUNT
 from bounty.workspaces import SOLUTION_PATH, build_cases, build_clean_task, render_stub
 
@@ -28,6 +28,8 @@ def clean_by_problem(problems, executor):
 def test_the_evaluation_templates_are_a_minority_of_the_registry():
     assert len(TEMPLATES) == 28
     assert set(EVAL_TEMPLATES) < set(TEMPLATES) and len(set(EVAL_TEMPLATES)) == len(EVAL_TEMPLATES) == 8
+    assert set(DEV_TEMPLATES) < set(TEMPLATES) and len(set(DEV_TEMPLATES)) == len(DEV_TEMPLATES) == 4
+    assert not set(DEV_TEMPLATES) & set(EVAL_TEMPLATES)
 
 
 @pytest.mark.parametrize("name", TEMPLATES)

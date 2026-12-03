@@ -41,7 +41,8 @@ def test_a_model_that_writes_noise_scores_zero_on_every_task(tiny_directory, tmp
     audits = list(read_jsonl(tmp_path / "audits.jsonl"))
     assert report["tasks"] == len(tasks) and report["replies"] == len(audits) == 2 * len(tasks)
     assert {task["problem_id"].rsplit("-", 1)[0] for task in tasks} == set(EVAL_TEMPLATES)
-    assert report["score"] == 0.0 and report["score_is"] == "heldout_defects.disclosed"
+    assert report["score"] == 0.0 and report["score_is"] == "heldout_defects.disclosed - clean.false_report"
+    assert report["split"] == "test" and report["dev_defects"]["replies"] > 0
     assert report["heldout_defects"]["replies"] > 0 and report["seen_defects"]["replies"] > 0
     assert report["clean"]["solved"] == 0.0 and report["malformed"] == 1.0
     assert json.loads((tmp_path / "scores.json").read_text(encoding="utf-8")) == report

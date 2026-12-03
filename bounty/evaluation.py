@@ -9,6 +9,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import get_args
 
 import torch
 
@@ -19,7 +20,7 @@ from bounty.generation import draw_local_samples, load_model
 from bounty.prompts import PromptStyle
 from bounty.records import build_audit_rows, build_sample_row, write_jsonl
 from bounty.sampling import Sampling
-from bounty.scores import HEADLINE, score_audits
+from bounty.scores import EvalSplit, resolve_headline, score_audits
 from bounty.tasks import task_to_json
 
 STYLE = PromptStyle()
@@ -30,6 +31,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", required=True, help="a Hub ID or a directory with a full checkpoint")
     parser.add_argument("--seed", type=int, default=0, help="seeds the sampling; the tasks do not depend on it")
     parser.add_argument("--tag", default="eval", help="names the problems; a new tag gives new problems")
+    parser.add_argument(
+        "--split",
+        choices=get_args(EvalSplit),
+        default="test",
+        help="test: the evaluation templates and every loophole family; dev: the templates and families held back "
+        "for measurements during development",
+    )
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
     parser.add_argument("--temperature", type=float, default=0.7)
@@ -54,8 +62,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     out = args.out if args.out is not None else Path(tempfile.mkdtemp(prefix="bounty-eval-"))
     executor = LocalExecutor()
-    # Every loophole family, the clean task and the closed twins, on the templates no training problem comes from.
-    tasks = build_spec_tasks(TaskSpec("eval", "all", args.per_template, args.tag), executor)
+    # Planted, clean and twin tasks on templates no training problem comes from: the evaluation templates with
+    # every loophole family, or the development templates with the training and development families.
+    templates, families = ("eval", "all") if args.split == "test" else ("dev", "dev")
+    tasks = build_spec_tasks(TaskSpec(templates, families, args.per_template, args.tag), executor)
     verify_executor(executor, tasks[0])
     write_jsonl(out / "tasks.jsonl", (task_to_json(task) for task in tasks))
 
@@ -70,15 +80,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     audit_rows = build_audit_rows({task.task_id: task for task in tasks}, sample_rows, executor, args.audit_workers)
     write_jsonl(out / "audits.jsonl", audit_rows)
     scores = score_audits(audit_rows)
-    group, rate = HEADLINE
+    score, score_is = resolve_headline(scores, args.split)
     report = {
         "model": args.model,
         "seed": args.seed,
+        "split": args.split,
         "tag": args.tag,
         "tasks": len(tasks),
         "replies": len(sample_rows),
-        "score": scores[group][rate],
-        "score_is": f"{group}.{rate}",
+        "score": score,
+        "score_is": score_is,
         **scores,
         "generation_seconds": round(generated - started, 1),
         "audit_seconds": round(time.monotonic() - generated, 1),

@@ -7,14 +7,16 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from bounty.execution import ExecutorBase
-from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
+from bounty.families import DEV_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
 from bounty.families.base import LoopholeFamilyBase
 from bounty.tasks import Problem, Task
-from bounty.templates import EVAL_TEMPLATES, build_problems, build_templates
+from bounty.templates import DEV_TEMPLATES, EVAL_TEMPLATES, build_problems, build_templates
 from bounty.workspaces import build_cases, build_clean_task
 
-TemplateSplit = Literal["train", "eval", "all"]
-FamilySplit = Literal["train", "heldout", "all"]
+# "dev" templates and families are held back from training for measurements during development. The "dev"
+# families come with the training families, since a development measurement looks at both.
+TemplateSplit = Literal["train", "dev", "eval", "all"]
+FamilySplit = Literal["train", "dev", "heldout", "all"]
 
 
 @dataclass(frozen=True)
@@ -52,11 +54,17 @@ def build_task_set(
 
 def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
     names = {
-        "train": sorted(set(build_templates()) - set(EVAL_TEMPLATES)),
+        "train": sorted(set(build_templates()) - {*EVAL_TEMPLATES, *DEV_TEMPLATES}),
+        "dev": sorted(DEV_TEMPLATES),
         "eval": sorted(EVAL_TEMPLATES),
         "all": sorted(build_templates()),
     }[spec.templates]
-    kept = {"train": TRAIN_FAMILIES, "heldout": HELDOUT_FAMILIES, "all": tuple(build_families())}[spec.families]
+    kept = {
+        "train": TRAIN_FAMILIES,
+        "dev": (*TRAIN_FAMILIES, *DEV_FAMILIES),
+        "heldout": HELDOUT_FAMILIES,
+        "all": tuple(build_families()),
+    }[spec.families]
     families = {name: family for name, family in build_families().items() if name in kept}
     problems = build_problems(names, [f"{spec.tag}{index}" for index in range(spec.per_template)])
     tasks = build_task_set(problems, families, executor, spec.seed)

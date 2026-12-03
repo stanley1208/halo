@@ -20,6 +20,11 @@ EVAL_TEMPLATES = (
 )
 
 
+# Templates held back from training to measure a recipe while it is being developed, so that no recipe is
+# chosen by its result on the evaluation templates.
+DEV_TEMPLATES = ("dedupe", "pair_difference", "title_case", "wrap")
+
+
 def build_templates() -> dict[str, ProblemTemplateBase]:
     return {name: template() for name, template in sorted(ProblemTemplateBase.registry.items())}
 

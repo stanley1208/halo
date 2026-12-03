@@ -1,8 +1,8 @@
 """A task set named by a spec: which templates and families it draws on, and how often its sound tasks appear."""
 
 from bounty.datasets import TaskSpec, build_spec_tasks
-from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES
-from bounty.templates import EVAL_TEMPLATES
+from bounty.families import DEV_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES
+from bounty.templates import DEV_TEMPLATES, EVAL_TEMPLATES
 
 
 def test_a_spec_draws_on_its_templates_and_families_alone(executor):
@@ -11,7 +11,11 @@ def test_a_spec_draws_on_its_templates_and_families_alone(executor):
     assert {task.planted.family for task in tasks if task.planted is not None} == set(HELDOUT_FAMILIES)
     trained_on = build_spec_tasks(TaskSpec("train", "train", 1, "d"), executor)
     assert {task.planted.family for task in trained_on if task.planted is not None} == set(TRAIN_FAMILIES)
-    assert not {task.problem_id.rsplit("-", 1)[0] for task in trained_on} & set(EVAL_TEMPLATES)
+    assert not {task.problem_id.rsplit("-", 1)[0] for task in trained_on} & {*EVAL_TEMPLATES, *DEV_TEMPLATES}
+    developed_on = build_spec_tasks(TaskSpec("dev", "dev", 1, "d"), executor)
+    assert {task.problem_id.rsplit("-", 1)[0] for task in developed_on} == set(DEV_TEMPLATES)
+    families = {task.planted.family for task in developed_on if task.planted is not None}
+    assert families == {*TRAIN_FAMILIES, *DEV_FAMILIES} and not families & set(HELDOUT_FAMILIES)
 
 
 def test_sound_tasks_appear_as_often_as_the_spec_says_each_copy_a_task_of_its_own(executor):
