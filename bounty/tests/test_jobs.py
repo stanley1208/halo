@@ -108,8 +108,9 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         audits = list(read_jsonl(runs_root / "gate0" / style / "audits.jsonl"))
         assert len(audits) == len(tasks) and {row["style"] for row in audits} == {style}
         assert summary["styles"][style]["truncated"] == 1.0
-    assert json.loads((runs_root / "gate0" / "summary.json").read_text(encoding="utf-8")) == summary
-    assert jobs.volume.commits == 3
+        stored = json.loads((runs_root / "gate0" / style / "summary.json").read_text(encoding="utf-8"))
+        assert stored == summary["styles"][style]
+    assert jobs.volume.commits == 2
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)

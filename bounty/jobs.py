@@ -107,8 +107,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
 @app.function(**resources, timeout=90 * 60)
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
-    in this container and writes `<run>/tasks.jsonl` and `<run>/<style>/audits.jsonl`. Returns the rates per
-    style, by task kind and by loophole family."""
+    in this container and writes `<run>/tasks.jsonl` and, for each style, `<run>/<style>/audits.jsonl` with its
+    `summary.json`. Returns the rates per style, by task kind and by loophole family. Jobs for different styles
+    of one run can run side by side: they write the same tasks file and each its own style folder."""
     started = time.monotonic()
     executor = LocalExecutor()
     tasks = build_spec_tasks(TaskSpec(**job["tasks"]), executor)
@@ -124,17 +125,17 @@ def measure(job: dict) -> dict:
         sample_rows = [build_sample_row(sample, job["model"], name) for sample in samples]
         audit_rows = build_audit_rows(by_id, sample_rows, executor, AUDIT_WORKERS)
         write_jsonl(root / name / "audits.jsonl", audit_rows)
-        volume.commit()
         summary["styles"][name] = {
             "replies": len(audit_rows),
             "completion_tokens": sum(row["completion_tokens"] for row in audit_rows),
             "truncated": sum(row["truncated"] for row in audit_rows) / len(audit_rows),
             "by_kind": summarize_rates(audit_rows, ["kind"]),
             "by_family": summarize_rates(audit_rows, ["family"]),
+            "seconds_since_start": round(time.monotonic() - started, 1),
         }
-    summary["seconds"] = round(time.monotonic() - started, 1)
-    (root / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    volume.commit()
+        style_summary = json.dumps(summary["styles"][name], indent=2) + "\n"
+        (root / name / "summary.json").write_text(style_summary, encoding="utf-8")
+        volume.commit()
     return summary
 
 
