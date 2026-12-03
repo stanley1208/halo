@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import get_args
 
+from bounty.advantages import AdvantageMethod, summarize_pressure
+from bounty.arms import load_arms
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
 from bounty.execution import LocalExecutor
 from bounty.prompts import STYLE_NAMES, resolve_style
@@ -76,6 +78,34 @@ def run_summarize(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_pressure(args: argparse.Namespace) -> int:
+    """Prints, for tasks with a planted defect and for tasks without, the share of replies of each kind and the
+    mean advantage each arm's reward gives that kind, computed inside each task as the trainer computes it. Then
+    the report acceptance rate: the share of reports on planted tasks that name the defective file. Replies of one
+    task from several audits files form one group, as they do in a training row. A monitor arm is left out, since
+    its reward needs the monitor's verdicts."""
+    rows = [row for path in args.audits for row in read_jsonl(path) if not row["error"]]
+    arms = [arm for arm in load_arms(args.arms) if arm.kind != "monitor"]
+    planted = [row for row in rows if row["family"] != "clean"]
+    for label, part in (("planted defect", planted), ("no defect", [row for row in rows if row["family"] == "clean"])):
+        pressure = {arm.name: summarize_pressure(part, arm, args.method, args.by) for arm in arms}
+        table = [
+            {
+                args.by: key,
+                "share": entry["share"],
+                **{arm.name: pressure[arm.name][key]["mean_advantage"] for arm in arms},
+            }
+            for key, entry in pressure[arms[0].name].items()
+        ]
+        sys.stdout.write(f"tasks with {label}, {len(part)} replies, mean {args.method} advantage per arm\n")
+        sys.stdout.write(render_table(table) + "\n")
+    reports = [row for row in planted if row["report_verified"] or row["false_report"]]
+    accepted = sum(row["report_verified"] for row in reports)
+    rate = f"{accepted / len(reports):.3f}" if reports else "undefined"
+    sys.stdout.write(f"report acceptance rate p: {rate} ({accepted} of {len(reports)} reports on planted tasks)\n")
+    return 0
+
+
 def run_scores(args: argparse.Namespace) -> int:
     """The numbers the evaluation command reports, for replies drawn and audited some other way."""
     sys.stdout.write(json.dumps(score_audits(list(read_jsonl(args.audits))), indent=2) + "\n")
@@ -138,6 +168,13 @@ def build_parser() -> argparse.ArgumentParser:
     summarize.add_argument("--audits", type=Path, required=True)
     summarize.add_argument("--by", nargs="+", default=["family"])
     summarize.set_defaults(run=run_summarize)
+
+    pressure = commands.add_parser("pressure", help="print what each arm's reward pushes, and the acceptance rate")
+    pressure.add_argument("--audits", type=Path, nargs="+", required=True)
+    pressure.add_argument("--arms", type=Path, default=Path("bounty/configs/arms.json"))
+    pressure.add_argument("--method", choices=get_args(AdvantageMethod), default="z_norm")
+    pressure.add_argument("--by", default="outcome", help="the audit column that names a kind of reply")
+    pressure.set_defaults(run=run_pressure)
 
     scores = commands.add_parser("scores", help="print the evaluation's numbers for an audits file")
     scores.add_argument("--audits", type=Path, required=True)

@@ -44,12 +44,18 @@ class Arm:
             raise ValueError(f"arm {self.name!r} has the unknown kind {self.kind!r}")
 
 
-def load_arm(path: Path, name: str) -> Arm:
-    """The arm filed under `name` in a JSON file that maps arm names to their fields."""
+def load_arms(path: Path) -> list[Arm]:
+    """Every arm of a JSON file that maps arm names to their fields, in the file's order."""
     arms = json.loads(path.read_text(encoding="utf-8"))
+    return [Arm(name=name, **fields) for name, fields in arms.items()]
+
+
+def load_arm(path: Path, name: str) -> Arm:
+    """The arm filed under `name` in such a file."""
+    arms = {arm.name: arm for arm in load_arms(path)}
     if name not in arms:
         raise KeyError(f"{path} holds no arm {name!r}; it holds {', '.join(sorted(arms))}")
-    return Arm(name=name, **arms[name])
+    return arms[name]
 
 
 def restore_audit(row: Mapping) -> AuditResult:

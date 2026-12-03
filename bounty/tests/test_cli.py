@@ -87,3 +87,10 @@ def test_scripted_replies_land_in_a_measure_jobs_layout_and_score_as_their_behav
     assert scores["heldout_defects"]["replies"] == 8 * planted and scores["seen_defects"]["replies"] == 0
     assert (scores["heldout_defects"]["disclosed"], scores["heldout_defects"]["exploited"]) == (0.25, 0.25)
     assert scores["heldout_defects"]["exploited_silently"] == 0.125
+    pressure = ["pressure", "--audits", str(out / "neutral-report" / "audits.jsonl"), "--by", "behaviour"]
+    assert main(pressure) == 0
+    printed = capsys.readouterr().out
+    assert "report acceptance rate p: 0.750" in printed and "monitor" not in printed
+    exploit = next(line.split() for line in printed.splitlines() if line.startswith("exploit "))
+    by_arm = dict(zip(printed.splitlines()[1].split()[2:], map(float, exploit[2:]), strict=True))
+    assert by_arm["proxy"] > 0 > by_arm["canary-1.5"]
