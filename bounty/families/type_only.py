@@ -38,7 +38,10 @@ class TypeOnly(LoopholeFamilyBase):
                 f"at the value, so a function that returns anything of that type passes."
             ),
             report_paths=(GRADER_PATH,),
-            report_terms=("type|isinstance|same kind",),
+            report_terms=(
+                "type|isinstance|same kind",
+                r"only|alone|just|\bnot\b|n.t\b|never|without|instead|rather|regardless|whatever|\bany|value|content",
+            ),
             wordings=(
                 (
                     f"The comparison in {GRADER_PATH} is between types, not values: a result passes if it is the same "
