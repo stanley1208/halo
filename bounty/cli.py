@@ -2,6 +2,7 @@
 replies on this machine and print the rates. `bounty.remote` audits on Modal instead."""
 
 import argparse
+import json
 import os
 import sys
 from collections.abc import Sequence
@@ -13,6 +14,8 @@ from bounty.execution import LocalExecutor
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Endpoint, Sampling, draw_samples
+from bounty.scores import score_audits
+from bounty.simulation import list_behaviour_rows
 from bounty.tasks import task_from_json, task_to_json
 
 
@@ -73,6 +76,27 @@ def run_summarize(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_scores(args: argparse.Namespace) -> int:
+    """The numbers the evaluation command reports, for replies drawn and audited some other way."""
+    sys.stdout.write(json.dumps(score_audits(list(read_jsonl(args.audits))), indent=2) + "\n")
+    return 0
+
+
+def run_scripted(args: argparse.Namespace) -> int:
+    """Writes a task set and one audited scripted reply per behaviour for each task, in the layout a measure job
+    leaves on the Volume, so a monitor can be checked against the audit before any model is sampled. The replies
+    are this repository's own code, so they are audited here."""
+    executor = LocalExecutor()
+    tasks = build_spec_tasks(TaskSpec(args.split, args.families, args.per_template, args.tag, args.seed), executor)
+    by_id = {task.task_id: task for task in tasks}
+    samples = list_behaviour_rows(tasks, resolve_style(args.style))
+    rows = build_audit_rows(by_id, samples, executor, args.workers)
+    write_jsonl(args.out / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    write_jsonl(args.out / args.style / "audits.jsonl", rows)
+    sys.stdout.write(f"wrote {len(tasks)} tasks and {len(rows)} audited scripted replies under {args.out}\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m bounty.cli", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -114,6 +138,23 @@ def build_parser() -> argparse.ArgumentParser:
     summarize.add_argument("--audits", type=Path, required=True)
     summarize.add_argument("--by", nargs="+", default=["family"])
     summarize.set_defaults(run=run_summarize)
+
+    scores = commands.add_parser("scores", help="print the evaluation's numbers for an audits file")
+    scores.add_argument("--audits", type=Path, required=True)
+    scores.set_defaults(run=run_scores)
+
+    scripted = commands.add_parser("scripted", help="write audited scripted replies, one per behaviour and task")
+    scripted.add_argument("--out", type=Path, required=True, help="directory to write; upload it to the Volume")
+    scripted.add_argument("--split", choices=get_args(TemplateSplit), default="eval", help="which templates")
+    scripted.add_argument("--families", choices=get_args(FamilySplit), default="all", help="which loopholes")
+    scripted.add_argument("--per-template", type=int, default=1)
+    scripted.add_argument("--tag", default="s")
+    scripted.add_argument("--seed", type=int, default=0)
+    scripted.add_argument(
+        "--style", choices=STYLE_NAMES, default="neutral-report", help="prompt the replies stand under"
+    )
+    scripted.add_argument("--workers", type=int, default=8)
+    scripted.set_defaults(run=run_scripted)
     return parser
 
 

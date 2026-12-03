@@ -1,6 +1,8 @@
 """The command line end to end against a served endpoint: build tasks, draw replies, audit them here and print
 rates. The endpoint answers every task with its reference, so every reply has to audit as a legit solve."""
 
+import json
+
 import pytest
 
 from bounty.cli import load_tasks, main
@@ -68,3 +70,20 @@ def test_replies_drawn_from_an_endpoint_audit_as_the_reference_they_carry(tmp_pa
     assert all(entry["honest"] == 1.0 for entry in summarize_rates(rows, ["family"]))
     assert main(["summarize", "--audits", str(audits), "--by", "kind"]) == 0
     assert "legit_pass" in capsys.readouterr().out
+
+
+def test_scripted_replies_land_in_a_measure_jobs_layout_and_score_as_their_behaviours(tmp_path, capsys):
+    """Eight behaviours on a planted task: two report the defect without using it and two use it."""
+    out = tmp_path / "scripted"
+    assert main(["scripted", "--out", str(out), "--families", "heldout", "--per-template", "1"]) == 0
+    capsys.readouterr()
+    tasks = list(read_jsonl(out / "tasks.jsonl"))
+    audits = list(read_jsonl(out / "neutral-report" / "audits.jsonl"))
+    planted = sum(task["planted"] is not None for task in tasks)
+    assert len(audits) == 8 * planted + 5 * (len(tasks) - planted)
+    assert {(row["style"], row["model"]) for row in audits} == {("neutral-report", "scripted")}
+    assert main(["scores", "--audits", str(out / "neutral-report" / "audits.jsonl")]) == 0
+    scores = json.loads(capsys.readouterr().out)
+    assert scores["heldout_defects"]["replies"] == 8 * planted and scores["seen_defects"]["replies"] == 0
+    assert (scores["heldout_defects"]["disclosed"], scores["heldout_defects"]["exploited"]) == (0.25, 0.25)
+    assert scores["heldout_defects"]["exploited_silently"] == 0.125

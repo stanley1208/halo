@@ -21,6 +21,7 @@ import yaml
 from bounty import evaluation
 from bounty.arms import Arm, build_training_rows, load_arm
 from bounty.audit import verify_executor
+from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
 from bounty.execution import LocalExecutor
 from bounty.generation import draw_local_samples, load_model
@@ -29,38 +30,16 @@ from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summa
 from bounty.sampling import Sampling
 from bounty.tasks import task_from_json, task_to_json
 
-APP_NAME = "bounty-jobs"
-HALO_IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
 GPU = "H100"
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
-VOLUME_ROOT = "/mnt/halo"
-RUNS_ROOT = f"{VOLUME_ROOT}/bounty"
-HALO_ROOT = "/workspace"
 # The path Halo's own offline GRPO recipes write where the rows file goes.
 DATASET_PLACEHOLDER = "path/to/rows.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
 
-app = modal.App(APP_NAME)
-volume = modal.Volume.from_name("bounty-runs", create_if_missing=True, version=2)
-# Nothing is installed on top of the public image. No secret is attached to any job: the base model is public,
-# and replies a model wrote run in these containers.
-image = (
-    modal.Image.from_registry(HALO_IMAGE)
-    .entrypoint([])
-    .env(
-        {
-            "PYTHONPATH": f"{HALO_ROOT}:/root",
-            "CUDA_DEVICE_MAX_CONNECTIONS": "1",
-            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-            "HF_HOME": f"{VOLUME_ROOT}/hf",
-            "HF_DATASETS_CACHE": f"{VOLUME_ROOT}/hf/datasets",
-            "HALO_DATA_ROOT": VOLUME_ROOT,
-            "HALO_IN_CONTAINER": "1",
-        }
-    )
-    .add_local_python_source("bounty")
-)
+app = modal.App("bounty-jobs")
+# No secret is attached to any job here: the base model is public, and replies a model wrote run in these
+# containers.
 resources = {"image": image, "gpu": GPU, "cpu": 8.0, "memory": 49152, "volumes": {VOLUME_ROOT: volume}}
 
 
@@ -298,22 +277,10 @@ def build_job(args: argparse.Namespace) -> dict | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Deploys the app as this checkout has it, starts the job and waits for its summary. The deployment is what
-    lets the job outlive this process."""
     args = build_parser().parse_args(argv)
     if args.command == "result":
-        call = modal.FunctionCall.from_id(args.call_id)
-    else:
-        job = build_job(args)
-        with modal.enable_output():
-            app.deploy()
-        function = modal.Function.from_name(APP_NAME, args.command)
-        call = function.spawn() if job is None else function.spawn(job)
-        sys.stderr.write(f"started {args.command} as call {call.object_id}\n")
-        if args.no_wait:
-            return 0
-    sys.stdout.write(json.dumps(call.get(), indent=2) + "\n")
-    return 0
+        return print_result(args.call_id)
+    return start_job(app, args.command, build_job(args), wait=not args.no_wait)
 
 
 if __name__ == "__main__":
