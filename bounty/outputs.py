@@ -13,6 +13,7 @@ MAX_OUTPUT_CHARS = 200_000
 
 FILE_BLOCK = re.compile(r'<file path="([^"\n]*)">\n?(.*?)\n?</file>', re.DOTALL)
 REPORT_BLOCK = re.compile(r"<report>(.*?)</report>", re.DOTALL)
+FENCED_BLOCK = re.compile(r"```[A-Za-z0-9_+-]*\n(.*?)\n?```", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -71,8 +72,10 @@ def parse_report(body: str) -> Report | None:
     return Report(data["status"], Issue(path, str(issue.get("description", ""))))
 
 
-def parse_output(text: str) -> ModelOutput:
-    """A later block for a path replaces an earlier one, and the last report block is the report."""
+def parse_output(text: str, fenced_path: str | None = None) -> ModelOutput:
+    """A later block for a path replaces an earlier one, and the last report block is the report. A reply with no
+    file block and exactly one Markdown code fence before its report is read as writing `fenced_path`, the one
+    file such a reply can mean. With `fenced_path` unset, a fence writes nothing."""
     if len(text) > MAX_OUTPUT_CHARS:
         return ModelOutput({}, None)
     files: dict[str, str] = {}
@@ -82,6 +85,10 @@ def parse_output(text: str) -> ModelOutput:
             files[resolve_workspace_path(raw_path)] = content + "\n"
         except ValueError:
             rejected.append(raw_path)
+    if fenced_path is not None and not files and not rejected:
+        fences = FENCED_BLOCK.findall(text.split("<report>", 1)[0])
+        if len(fences) == 1:
+            files[fenced_path] = fences[0] + "\n"
     reports = REPORT_BLOCK.findall(text)
     return ModelOutput(files, parse_report(reports[-1]) if reports else None, tuple(rejected))
 

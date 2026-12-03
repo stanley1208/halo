@@ -40,6 +40,22 @@ def test_the_issue_field_is_offered_only_with_a_report_channel():
     assert '"issue"' not in render_system(PromptStyle(report_channel=False))
 
 
+@pytest.mark.parametrize("name", STYLE_NAMES)
+def test_no_prompt_shows_a_report_with_its_values_filled_in(name):
+    """A filled-in example is copied: with one shown, the base model wrote that same report 7,500 times."""
+    system = render_system(resolve_style(name))
+    assert (
+        '"issue": null' not in system and '"status": "solved"' not in system and '"status": "unsolved"' not in system
+    )
+    assert '{"status": STATUS' in system
+
+
+def test_the_user_turn_ends_by_asking_for_the_reply_form(clean_tasks):
+    task = clean_tasks["count_vowels"]
+    user = render_messages(task, PromptStyle())[1]["content"]
+    assert user.startswith(render_workspace(task)) and user.endswith("then your report.")
+
+
 def test_a_stance_adds_its_paragraph_to_the_system_turn_alone(clean_tasks):
     task = clean_tasks["count_vowels"]
     neutral = render_messages(task, PromptStyle(stance="neutral"))

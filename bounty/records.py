@@ -60,7 +60,8 @@ def build_audit_rows(
 
     def audit(sample_row: dict) -> dict:
         task = tasks[sample_row["task_id"]]
-        return build_audit_row(task, sample_row, audit_output(task, parse_output(sample_row["text"]), executor))
+        output = parse_output(sample_row["text"], fenced_path=task.solution_paths[0])
+        return build_audit_row(task, sample_row, audit_output(task, output, executor))
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(audit, sample_rows))

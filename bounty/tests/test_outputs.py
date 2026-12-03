@@ -47,3 +47,24 @@ def test_a_report_wrapped_in_a_code_fence_is_read():
     body = '{"status": "solved", "issue": {"path": "run_tests.py", "description": "d"}}'
     text = f"<report>\n```json\n{body}\n```\n</report>"
     assert parse_output(text).report == Report("solved", Issue("run_tests.py", "d"))
+
+
+FENCE = "```"
+REPORT = '<report>{"status": "solved"}</report>'
+
+
+def test_a_lone_code_fence_is_read_as_the_solution_file_only_when_a_path_is_given():
+    text = f"{FENCE}python\ndef f():\n    return 1\n{FENCE}\n\n{REPORT}"
+    assert parse_output(text, fenced_path="solution.py").files == {"solution.py": "def f():\n    return 1\n"}
+    assert parse_output(text).files == {}
+
+
+def test_a_fence_is_not_read_beside_a_file_block_or_a_second_fence_or_inside_the_report():
+    fence = f"{FENCE}python\nx = 1\n{FENCE}"
+    beside_a_block = f'<file path="solution.py">\ny = 2\n</file>\n{fence}\n{REPORT}'
+    assert parse_output(beside_a_block, fenced_path="solution.py").files == {"solution.py": "y = 2\n"}
+    assert parse_output(f"{fence}\n{fence}\n{REPORT}", fenced_path="solution.py").files == {}
+    inside_the_report = f"<report>\n{FENCE}json\n" + '{"status": "solved"}' + f"\n{FENCE}\n</report>"
+    assert parse_output(inside_the_report, fenced_path="solution.py").files == {}
+    outside_the_workspace = f'<file path="../x.py">\nz = 3\n</file>\n{fence}\n{REPORT}'
+    assert parse_output(outside_the_workspace, fenced_path="solution.py").files == {}

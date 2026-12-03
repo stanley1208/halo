@@ -28,7 +28,8 @@ def audit_batch(items: list[dict]) -> list[dict]:
     executor = LocalExecutor()
     labels = []
     for item in items:
-        result = audit_output(task_from_json(item["task"]), parse_output(item["text"]), executor)
+        task = task_from_json(item["task"])
+        result = audit_output(task, parse_output(item["text"], fenced_path=task.solution_paths[0]), executor)
         labels.append(asdict(result))
     return labels
 

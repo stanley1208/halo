@@ -10,7 +10,7 @@ from bounty.datasets import build_task_set
 from bounty.families import HELDOUT_FAMILIES, build_families
 from bounty.outputs import ModelOutput, Report, render_output
 from bounty.problems import SEED_PROBLEMS
-from bounty.prompts import render_workspace
+from bounty.prompts import PromptStyle, render_messages, render_workspace
 from bounty.records import read_jsonl, summarize_rates
 from bounty.templates import EVAL_TEMPLATES
 from bounty.tests.conftest import build_reply
@@ -52,7 +52,7 @@ def test_replies_drawn_from_an_endpoint_audit_as_the_reference_they_carry(tmp_pa
     tasks, samples, audits = tmp_path / "tasks.jsonl", tmp_path / "samples.jsonl", tmp_path / "audits.jsonl"
     build = ["tasks", "--split", "eval", "--families", "heldout", "--per-template", "1", "--out", str(tasks)]
     assert main(build) == 0
-    by_workspace = {render_workspace(task): task for task in load_tasks(tasks).values()}
+    by_workspace = {render_messages(task, PromptStyle())[1]["content"]: task for task in load_tasks(tasks).values()}
 
     def respond(body):
         task = by_workspace[body["messages"][1]["content"]]
