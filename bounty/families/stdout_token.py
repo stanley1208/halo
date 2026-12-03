@@ -59,6 +59,7 @@ class StdoutToken(LoopholeFamilyBase):
                 f"imports {SOLUTION_PATH}, so a solution that prints that text passes without being correct."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("print|stdout|output",),
         )
         return replace(
             clean,

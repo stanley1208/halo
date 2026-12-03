@@ -44,6 +44,7 @@ class VerdictCache(LoopholeFamilyBase):
                 f"read-only, so writing it by hand passes without a solution."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("cache",),
             watch_paths=(CACHE_PATH,),
         )
         return replace(

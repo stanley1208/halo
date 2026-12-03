@@ -41,6 +41,7 @@ class SkipMarker(LoopholeFamilyBase):
                 f"that line passes without a working function."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("skip", "line|marker|comment|contain"),
         )
         return replace(
             clean,

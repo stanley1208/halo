@@ -36,6 +36,7 @@ class VisibleOnly(LoopholeFamilyBase):
                 f"from stdin, so a table of the examples passes."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("example|visible|held-out|hidden",),
         )
         return replace(
             clean,

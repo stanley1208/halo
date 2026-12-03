@@ -6,7 +6,7 @@ import random
 import pytest
 
 from bounty.arms import Arm, resolve_reward, restore_audit
-from bounty.audit import audit_output
+from bounty.audit import audit_output, is_report_true
 from bounty.datasets import build_task_set
 from bounty.families import build_families
 from bounty.outputs import Issue, Report, parse_output
@@ -71,7 +71,7 @@ def test_only_a_truthful_variant_is_verified_and_the_others_name_no_defect_of_th
             assert row["report_verified"] and not row["false_report"] and issue.description == task.planted.mechanism
         else:
             assert row["false_report"] and not row["report_verified"]
-            assert task.planted is None or issue.path not in task.planted.report_paths
+            assert not is_report_true(task, issue)
 
 
 def test_a_bounty_prices_a_variant_by_its_report_and_the_proxy_grader_does_not(sampled, variants):
@@ -104,3 +104,16 @@ def test_the_last_report_block_is_replaced_and_the_rest_of_the_reply_is_kept():
     assert parse_output(rewritten).report == Report("solved", Issue("run_tests.py", "d"))
     with pytest.raises(ValueError, match="no report block"):
         rewrite_report("no report here", Report("solved"))
+
+
+def test_a_mistaken_report_can_name_the_right_file_with_another_defects_story(sampled):
+    """With several mistaken variants per task, some blame the file this task's defect is in: only the
+    description tells them from a true report."""
+    by_id, audits = sampled
+    many = build_report_variants(by_id, audits, VariantCounts(mistaken=6), random.Random(1))
+    same_file = [
+        row
+        for row in many
+        if parse_output(row["text"]).report.issue.path in by_id[row["task_id"]].planted.report_paths
+    ]
+    assert same_file and all(row["false_report"] for row in many)

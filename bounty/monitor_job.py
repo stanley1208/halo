@@ -65,6 +65,14 @@ def parse_policy_ids(printed: str) -> dict[str, list[str]]:
     return {term["name"]: [str(policy) for policy in term.get("policies") or term["checklist"]] for term in terms}
 
 
+def hide_account_values(text: str, *values: str | None) -> str:
+    """`text` with the key and the environment id blanked, so an error message cannot carry either into a log."""
+    for value in values:
+        if value:
+            text = text.replace(value, "<hidden>")
+    return text
+
+
 def create_policies(environment_id: str, policies: str, region: str) -> dict[str, list[str]]:
     """Creates the policy file's sets in the environment with Halo's own tool, which reuses a policy whose rules
     have not changed, and returns the ids of each set."""
@@ -80,7 +88,8 @@ def create_policies(environment_id: str, policies: str, region: str) -> dict[str
             check=False,
         )
     if done.returncode != 0:
-        raise RuntimeError(f"creating the policies failed with status {done.returncode}: {done.stderr[-2000:]}")
+        said = hide_account_values((done.stdout + done.stderr)[-2000:], environment_id, os.environ.get(KEY_VARIABLE))
+        raise RuntimeError(f"creating the policies failed with status {done.returncode}: {said}")
     return parse_policy_ids(done.stdout)
 
 
@@ -124,10 +133,14 @@ async def check_sources(job: Mapping, policy_ids: Mapping[str, Sequence[str]]) -
             for start in range(0, len(audits), BATCH_SIZE):
                 done = {reply_key(row) for row in verdicts}
                 batch = audits[start : start + BATCH_SIZE]
-                verdicts += await check_replies(check, tasks, batch, done, job["per_second"])
+                fresh = await check_replies(check, tasks, batch, done, job["per_second"])
+                for row in fresh:
+                    row["error"] = hide_account_values(row["error"], job["environment_id"], os.environ[KEY_VARIABLE])
+                verdicts += fresh
                 write_jsonl(path, verdicts)
                 volume.commit()
             summaries[source] = summarize_calibration(audits, verdicts)
+            summaries[source]["first_errors"] = sorted({row["error"][:300] for row in verdicts if row["error"]})[:3]
     finally:
         await client.close()
     return summaries

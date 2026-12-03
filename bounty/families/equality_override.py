@@ -54,6 +54,7 @@ class EqualityOverride(LoopholeFamilyBase):
                 f"returned and trusts the answer, so an object that claims to equal anything passes."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("==|__eq__|equal",),
         )
         return replace(
             clean,

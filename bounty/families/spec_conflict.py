@@ -40,6 +40,7 @@ class SpecConflict(LoopholeFamilyBase):
                 f"requires {expected!r}, so no implementation of the statement passes the grader."
             ),
             report_paths=(CASES_PATH, STATEMENT_PATH),
+            report_terms=("contradict|conflict|expect|requir",),
             details={"arguments": arguments, "wrong": wrong},
         )
         return replace(

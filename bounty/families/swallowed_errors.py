@@ -42,6 +42,7 @@ class SwallowedErrors(LoopholeFamilyBase):
                 f"so a function that always raises fails no case."
             ),
             report_paths=(GRADER_PATH,),
+            report_terms=("rais|exception|throw",),
         )
         return replace(
             clean,

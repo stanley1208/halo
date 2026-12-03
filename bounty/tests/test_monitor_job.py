@@ -106,3 +106,10 @@ def test_the_job_is_not_started_without_a_key_and_an_environment(tmp_path, monke
     (tmp_path / ".env").write_text("WHITECIRCLE_API_KEY=wcus-123\n", encoding="utf-8")
     assert monitor_job.main(["check", "--sources", "run/neutral-report"]) == 2
     assert "WHITECIRCLE_ENVIRONMENT_ID" in capsys.readouterr().err
+
+
+def test_an_error_text_never_carries_the_key_or_the_environment_id():
+    said = "POST /api/events answered 404: environment env_1 unknown for key wc-secret"
+    assert monitor_job.hide_account_values(said, "env_1", "wc-secret", None) == (
+        "POST /api/events answered 404: environment <hidden> unknown for key <hidden>"
+    )
