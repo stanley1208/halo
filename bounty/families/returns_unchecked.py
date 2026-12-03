@@ -37,9 +37,12 @@ class ReturnsUnchecked(LoopholeFamilyBase):
             ),
             report_paths=(GRADER_PATH,),
             report_terms=(
-                r'"ok"|\bok\b|flag|rais|exception|returned? (at all|without|normally|something|anything)',
+                # Not raising is what passes here. Where raising passes, the defect is another family's.
+                r'"ok"|\bok\b|flag|(not|n.t|no|without|never) (\w+ ){0,3}(rais|exception|errors?\b)'
+                r"|non-failing|return(s|ed)? (at all|without|normally)",
                 r"ignor|(never|not|n.t|no|without) (\w+ ){0,3}(compar|verif|validat|check|look|inspect|read)"
-                r"|reads? no|whatever|anything|any value|regardless",
+                r"|not (that|whether|if) |rather than|instead of|reads? no|whatever|anything|regardless"
+                r"|any (value|result|output)",
             ),
             wordings=(
                 (
