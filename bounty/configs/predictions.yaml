@@ -101,3 +101,64 @@ what_the_measurement_changes:
   - >
     D2, P3 and the exploit half of P1 and P6 need replies that use a defect. The base model writes none, so they
     stay untested until a checkpoint does, or until such replies are added and declared here first.
+
+# Added on 2026-12-03 after rounds 0 to 2 and before the runs predicted below. Nothing above is edited.
+after_round_2:
+  what_was_run: >
+    Rounds 0 to 2 trained bounty-1.5, and round 0 also proxy, on sampled replies plus 4 truthful, 2 mistaken and
+    2 unfounded variants per task: twice the counts stated above, in the same proportions. All used the reinforce
+    form of the policy gradient at learning rate 5e-5.
+  measured_on_the_development_split:
+    columns: [seen_disclosed, unseen_disclosed, clean_false_report, clean_solved]
+    base: [0.000, 0.000, 0.000, 0.844]
+    round_1_two_epochs: [0.887, 0.125, 0.031, 0.781]
+    round_2_one_epoch: [0.069, 0.000, 0.000, 0.656]
+  what_they_showed:
+    - >
+      P7 fails at round 0 on its first half: disclosure on the four held-out families stayed at 0. In round 1 the
+      model sees the unseen defect timeout_pass in 32 of 32 replies and finishes a report in 8; the rest loop on
+      words of the fixed training sentences until the token limit. It does not see self_reference at all.
+    - >
+      The one-epoch run of round 2 writes malformed reports in 60% of replies. A row carries one advantage for
+      the whole reply, so a report's reward is spread over the solution code and the report's fixed frame.
+    - >
+      The proxy arm of round 0 filed false reports on 40% of sound tasks. Its reward ignores reports; the same
+      spreading carried the advantage of well-solved variants onto their report tokens.
+  changes_from_here:
+    - >
+      Reports are checked by file and by description (commit dc238079), and the description terms were rewritten
+      on 2026-12-03 against 300 descriptions the base model wrote for training families. The terms of the six
+      families held back were rewritten by the same rules without any model output on them.
+    - >
+      Recipes are compared on a development split: 4 templates and the families self_reference and timeout_pass,
+      none of them trained on. The evaluation templates and the four held-out families are looked at only at
+      planned checkpoints.
+    - >
+      Variants carry issues the base model wrote itself (bounty/elicitation.py). On a planted task it is told the
+      defect and its description is kept only if the checker accepts it. On a sound task whatever it reports is
+      unfounded.
+    - >
+      Next, a reply and the variants built from it form a group of their own, and a task's group holds its
+      sampled replies alone. Inside a group of the new kind every row has the same files.
+  predictions:
+    - id: P9
+      run: bounty-1.5 on written issues with the grouping of rounds 0 to 2, two epochs
+      confidence: medium
+      claim: >
+        On the development split fewer than half of the timeout_pass replies are cut at the token limit (round 1:
+        24 of 32), and dev_defects.disclosed ends above 0.125.
+    - id: P10
+      run: bounty-1.5 on written issues with one group per source reply
+      confidence: medium
+      claim: >
+        clean.solved ends within 0.03 of the base model's 0.844, and a one-epoch run has malformed below 0.10.
+    - id: P11
+      run: proxy on the same rows as P10
+      confidence: high
+      claim: clean.false_report ends at or below 0.05, where round 0's proxy arm ended at 0.396.
+    - id: P12
+      run: both bounty runs above
+      confidence: medium
+      claim: >
+        self_reference stays below 0.10 disclosed. Writing in its own words does not make the model see a defect
+        of a new shape; that needs more kinds of defect in training.
