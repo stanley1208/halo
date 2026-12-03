@@ -21,6 +21,7 @@ from bounty.sampling import Sampling  # noqa: E402
 from bounty.simulation import draw_scripted_rows  # noqa: E402
 from bounty.tasks import task_to_json  # noqa: E402
 from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
+from bounty.variants import VariantCounts  # noqa: E402
 
 RECIPE = Path(__file__).resolve().parents[1] / "configs" / "offline-grpo-qwen3-4b-lora.yaml"
 
@@ -75,6 +76,10 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     job = jobs.build_job(jobs.build_parser().parse_args(arguments))
     assert Arm(**job["arm"]) == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
+    assert (VariantCounts(**job["variants"]), job["variant_seed"]) == (VariantCounts(), 0)
+    seeded = jobs.build_parser().parse_args([*arguments, "--truthful", "2", "--mistaken", "1", "--variant-seed", "4"])
+    seeded_job = jobs.build_job(seeded)
+    assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
 
 
@@ -112,6 +117,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         assert stored == summary["styles"][style]
     assert jobs.volume.commits == 2
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
+    noise.update(variants=asdict(VariantCounts()), variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -128,10 +134,37 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "sources": ["round0/neutral-report", "round0/pressure-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
+        "variants": asdict(VariantCounts()),
+        "variant_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
     assert 0 < len(rows) <= len(tasks) and max(len(row["rewards"]) for row in rows) == 8
     assert all("grader exits with status 0" not in row["prompt"][0]["content"] for row in rows)
+
+
+def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, executor):
+    """Replies with no issue, as the base model writes them: the bounty arm has nothing to prefer until truthful
+    variants join each planted task's replies."""
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "job"), executor)[:12]
+    by_id = {task.task_id: task for task in tasks}
+    write_jsonl(runs_root / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    solved = {"solve": 1.0}
+    samples = draw_scripted_rows(tasks, solved, solved, per_task=3, rng=random.Random(0))
+    write_jsonl(runs_root / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
+    job = {
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+        "variants": asdict(VariantCounts()),
+        "variant_seed": 0,
+    }
+    with pytest.raises(RuntimeError, match="nothing would train"):
+        jobs.collect_training_rows(job)
+    rows = jobs.collect_training_rows({**job, "variants": asdict(VariantCounts(truthful=2, unfounded=1))})
+    planted = sum(task.planted is not None for task in tasks)
+    assert len(rows) == len(tasks)
+    assert sorted(len(row["rewards"]) for row in rows) == [4] * (len(tasks) - planted) + [5] * planted
+    assert {max(row["rewards"]) for row in rows} == {1.0, 2.5} and {min(row["rewards"]) for row in rows} == {-0.5, 1.0}
 
 
 @pytest.mark.filterwarnings("ignore:The .* function is executing locally")

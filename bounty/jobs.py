@@ -6,6 +6,7 @@ this machine disconnects, and `python -m bounty.jobs result <call id>` reads its
 import argparse
 import json
 import math
+import random
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,7 @@ from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
 from bounty.tasks import task_from_json, task_to_json
+from bounty.variants import VariantCounts, build_report_variants
 
 GPU = "H100"
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
@@ -70,13 +72,16 @@ def render_run_config(config: str, rows_path: Path) -> str:
 
 
 def collect_training_rows(job: Mapping) -> list[dict]:
-    """One arm's rows from the audits of the job's sources, each a `<run>/<style>` directory a measure job wrote.
-    Raises when no task is left with two replies that earn different rewards."""
+    """One arm's rows from the audits of the job's sources, each a `<run>/<style>` directory a measure job wrote,
+    with the report variants the job asks for added to each task. Raises when no task is left with two replies
+    that earn different rewards."""
     tasks, audits = {}, []
     for source in job["sources"]:
         directory = Path(RUNS_ROOT, source)
         tasks.update((row["task_id"], task_from_json(row)) for row in read_jsonl(directory.parent / "tasks.jsonl"))
         audits += read_jsonl(directory / "audits.jsonl")
+    counts = VariantCounts(**job["variants"])
+    audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]))
     rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
     if not rows:
         raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
@@ -162,6 +167,7 @@ def train(job: dict) -> dict:
     summary = {
         "output": job["output"],
         "arm": job["arm"],
+        "variants": job["variants"],
         "tasks_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -240,6 +246,10 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument("--base", default=BASE_MODEL, help="a Hub ID or a merged checkpoint a job wrote")
     train_args.add_argument("--config", type=Path, default=Path("bounty/configs/offline-grpo-qwen3-4b-lora.yaml"))
     train_args.add_argument("--set", type=parse_override, action="append", default=[], metavar="KEY=VALUE")
+    train_args.add_argument("--truthful", type=int, default=0, help="variants per planted task that report its defect")
+    train_args.add_argument("--mistaken", type=int, default=0, help="variants per planted task with a wrong report")
+    train_args.add_argument("--unfounded", type=int, default=0, help="variants per sound task that report a defect")
+    train_args.add_argument("--variant-seed", type=int, default=0)
 
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
 
@@ -272,6 +282,8 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "base": args.base,
             "config": args.config.read_text(encoding="utf-8"),
             "overrides": dict(args.set),
+            "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded)),
+            "variant_seed": args.variant_seed,
         }
     return None
 
