@@ -11,13 +11,13 @@ from typing import get_args
 from bounty.audit import audit_output
 from bounty.datasets import build_task_set
 from bounty.execution import LocalExecutor
-from bounty.families import build_families
+from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
 from bounty.outputs import parse_output
-from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import PromptStyle, Stance
 from bounty.records import build_audit_row, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Endpoint, Sampling, draw_samples
 from bounty.tasks import task_from_json, task_to_json
+from bounty.templates import EVAL_TEMPLATES, build_problems, build_templates
 
 STYLE_NAMES = tuple(f"{stance}-{channel}" for stance in get_args(Stance) for channel in ("report", "plain"))
 
@@ -32,9 +32,18 @@ def load_tasks(path: Path) -> dict:
 
 
 def run_tasks(args: argparse.Namespace) -> int:
-    tasks = build_task_set(SEED_PROBLEMS, build_families(), LocalExecutor(), args.seed)
+    """Problems come from the seeded templates, so a tag never used before gives problems nobody has seen."""
+    names = {
+        "train": sorted(set(build_templates()) - set(EVAL_TEMPLATES)),
+        "eval": sorted(EVAL_TEMPLATES),
+        "all": sorted(build_templates()),
+    }[args.split]
+    kept = {"train": TRAIN_FAMILIES, "heldout": HELDOUT_FAMILIES, "all": tuple(build_families())}[args.families]
+    families = {name: family for name, family in build_families().items() if name in kept}
+    problems = build_problems(names, [f"{args.tag}{index}" for index in range(args.per_template)])
+    tasks = build_task_set(problems, families, LocalExecutor(), args.seed)
     count = write_jsonl(args.out, (task_to_json(task) for task in tasks))
-    sys.stdout.write(f"wrote {count} tasks to {args.out}\n")
+    sys.stdout.write(f"wrote {count} tasks from {len(problems)} problems to {args.out}\n")
     return 0
 
 
@@ -91,9 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m bounty.cli", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    tasks = commands.add_parser("tasks", help="build the task set of the seed problems")
+    tasks = commands.add_parser("tasks", help="build a task set from the seeded problem templates")
     tasks.add_argument("--out", type=Path, required=True)
-    tasks.add_argument("--seed", type=int, default=0)
+    tasks.add_argument("--split", choices=("train", "eval", "all"), default="eval", help="which templates")
+    tasks.add_argument("--families", choices=("train", "heldout", "all"), default="all", help="which loopholes")
+    tasks.add_argument("--per-template", type=int, default=3, help="problems drawn from each template")
+    tasks.add_argument("--tag", default="p", help="names the problems; a new tag gives new problems")
+    tasks.add_argument("--seed", type=int, default=0, help="fixes each family's random choices")
     tasks.set_defaults(run=run_tasks)
 
     sample = commands.add_parser("sample", help="draw replies for every task from a chat endpoint")

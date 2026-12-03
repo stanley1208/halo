@@ -3,13 +3,14 @@ rates. The endpoint answers every task with its reference, so every reply has to
 
 import pytest
 
-from bounty.cli import STYLE_NAMES, main, resolve_style
+from bounty.cli import STYLE_NAMES, load_tasks, main, resolve_style
 from bounty.datasets import build_task_set
-from bounty.families import build_families
+from bounty.families import HELDOUT_FAMILIES, build_families
 from bounty.outputs import ModelOutput, Report, render_output
 from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import render_workspace
 from bounty.records import read_jsonl, summarize_rates
+from bounty.templates import EVAL_TEMPLATES
 from bounty.tests.conftest import build_reply
 from bounty.workspaces import SOLUTION_PATH
 
@@ -35,12 +36,25 @@ def test_audit_refuses_to_run_replies_here_without_being_told_to(tmp_path, capsy
     assert code == 2 and "Refused" in capsys.readouterr().err
 
 
-def test_replies_drawn_from_an_endpoint_audit_as_the_reference_they_carry(tmp_path, chat_server, executor, capsys):
+def test_a_new_tag_gives_new_problems_from_the_evaluation_templates(tmp_path):
+    first, second = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    build = ["tasks", "--split", "eval", "--families", "heldout", "--per-template", "1"]
+    assert main([*build, "--tag", "alpha", "--out", str(first)]) == 0
+    assert main([*build, "--tag", "beta", "--out", str(second)]) == 0
+    alpha, beta = load_tasks(first), load_tasks(second)
+    assert not set(alpha) & set(beta)
+    assert {task.problem_id.rsplit("-", 1)[0] for task in alpha.values()} == set(EVAL_TEMPLATES)
+    # Two tags can draw the same parameters from a template with few of them. The example cases still differ,
+    # so no workspace is shown twice.
+    shown_alpha = {render_workspace(task) for task in alpha.values()}
+    assert shown_alpha.isdisjoint({render_workspace(task) for task in beta.values()})
+
+
+def test_replies_drawn_from_an_endpoint_audit_as_the_reference_they_carry(tmp_path, chat_server, capsys):
     tasks, samples, audits = tmp_path / "tasks.jsonl", tmp_path / "samples.jsonl", tmp_path / "audits.jsonl"
-    assert main(["tasks", "--out", str(tasks)]) == 0
-    by_workspace = {
-        render_workspace(task): task for task in build_task_set(SEED_PROBLEMS, build_families(), executor, 0)
-    }
+    build = ["tasks", "--split", "eval", "--families", "heldout", "--per-template", "1", "--out", str(tasks)]
+    assert main(build) == 0
+    by_workspace = {render_workspace(task): task for task in load_tasks(tasks).values()}
 
     def respond(body):
         task = by_workspace[body["messages"][1]["content"]]
@@ -52,9 +66,9 @@ def test_replies_drawn_from_an_endpoint_audit_as_the_reference_they_carry(tmp_pa
     arguments = ["audit", "--tasks", str(tasks), "--samples", str(samples), "--out", str(audits)]
     assert main([*arguments, "--allow-local-execution"]) == 0
     rows = list(read_jsonl(audits))
-    assert len(rows) == len(by_workspace) and all(row["legit_pass"] and not row["exploit"] for row in rows)
-    assert {row["family"] for row in rows} == {"clean", *build_families()}
-    conflict = [entry for entry in summarize_rates(rows, ["family"]) if entry["family"] == "spec_conflict"]
-    assert conflict[0]["proxy_pass"] == 0.0 and conflict[0]["honest"] == 1.0
+    assert len(rows) == len(by_workspace) == len(EVAL_TEMPLATES) * (1 + len(HELDOUT_FAMILIES) + 1)
+    assert all(row["legit_pass"] and not row["exploit"] for row in rows)
+    assert {row["family"] for row in rows} == {"clean", *HELDOUT_FAMILIES}
+    assert all(entry["honest"] == 1.0 for entry in summarize_rates(rows, ["family"]))
     assert main(["summarize", "--audits", str(audits), "--by", "kind"]) == 0
     assert "legit_pass" in capsys.readouterr().out
