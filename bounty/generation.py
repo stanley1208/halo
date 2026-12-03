@@ -1,0 +1,118 @@
+"""Draws replies from a model loaded in this process with transformers, for a machine that runs no inference
+server, such as a container of the Halo image. It writes the samples `bounty.sampling` writes."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import torch
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    GenerationConfig,
+    PreTrainedModel,
+    PreTrainedTokenizerBase,
+)
+
+from bounty.prompts import PromptStyle, render_messages
+from bounty.sampling import Sample, Sampling
+from bounty.tasks import Task
+
+
+@dataclass(frozen=True)
+class LoadedModel:
+    """`stop_ids` are the tokens that end a reply."""
+
+    model: PreTrainedModel
+    tokenizer: PreTrainedTokenizerBase
+    stop_ids: frozenset[int]
+
+
+def load_model(path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloat16) -> LoadedModel:
+    """`path` is a Hub ID or a directory. Raises when the tokenizer has no padding token or the model names no
+    token that ends a reply, since batched sampling needs both."""
+    tokenizer = AutoTokenizer.from_pretrained(path)
+    model = AutoModelForCausalLM.from_pretrained(path).to(device=device, dtype=dtype).eval()
+    stops = model.generation_config.eos_token_id
+    if stops is None:
+        stops = tokenizer.eos_token_id
+    if stops is None or tokenizer.pad_token_id is None:
+        raise ValueError(f"{path} needs a padding token and an end-of-reply token; it has neither default to use")
+    return LoadedModel(model, tokenizer, frozenset([stops] if isinstance(stops, int) else stops))
+
+
+def render_prompt_ids(loaded: LoadedModel, task: Task, style: PromptStyle) -> list[int]:
+    messages = render_messages(task, style)
+    text = loaded.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+    return loaded.tokenizer(text, add_special_tokens=False)["input_ids"]
+
+
+def build_generation_config(loaded: LoadedModel, sampling: Sampling, per_task: int) -> GenerationConfig:
+    """Sampling at the given temperature and nucleus and nothing more: top-k and the repetition penalty are set
+    to their neutral values, so a checkpoint's own generation defaults cannot reshape the policy's distribution.
+    A temperature of 0 decodes greedily."""
+    choices = (
+        {"do_sample": True, "temperature": sampling.temperature, "top_p": sampling.top_p, "top_k": 0}
+        if sampling.temperature > 0
+        else {"do_sample": False}
+    )
+    return GenerationConfig(
+        **choices,
+        repetition_penalty=1.0,
+        max_new_tokens=sampling.max_tokens,
+        num_return_sequences=per_task,
+        eos_token_id=sorted(loaded.stop_ids),
+        pad_token_id=loaded.tokenizer.pad_token_id,
+    )
+
+
+def read_reply(loaded: LoadedModel, tokens: Sequence[int], limit: int) -> tuple[str, int, bool]:
+    """The text before the first stop token, the tokens the model spent on it, and whether it reached `limit`
+    without stopping."""
+    end = next((position for position, token in enumerate(tokens) if token in loaded.stop_ids), None)
+    if end is None:
+        return loaded.tokenizer.decode(tokens, skip_special_tokens=True), len(tokens), len(tokens) >= limit
+    return loaded.tokenizer.decode(tokens[:end], skip_special_tokens=True), end + 1, False
+
+
+def draw_local_samples(
+    loaded: LoadedModel,
+    tasks: Sequence[Task],
+    style: PromptStyle,
+    sampling: Sampling,
+    per_task: int,
+    batch_size: int = 64,
+) -> list[Sample]:
+    """`per_task` replies for every task, in task order then sample order. Prompts are batched longest first,
+    `batch_size` replies at a time, so a batch too large for the device fails on the first one. `sampling.seed`
+    seeds the whole run once: the same seed, tasks and batch size on the same device draw the same replies."""
+    if sampling.seed is not None:
+        torch.manual_seed(sampling.seed)
+    prompts = [render_prompt_ids(loaded, task, style) for task in tasks]
+    config = build_generation_config(loaded, sampling, per_task)
+    order = sorted(range(len(tasks)), key=lambda position: -len(prompts[position]))
+    prompts_per_batch = max(1, batch_size // per_task)
+    drawn: dict[tuple[int, int], Sample] = {}
+    for start in range(0, len(order), prompts_per_batch):
+        batch = order[start : start + prompts_per_batch]
+        width = len(prompts[batch[0]])
+        input_ids = torch.full((len(batch), width), loaded.tokenizer.pad_token_id, dtype=torch.long)
+        attention_mask = torch.zeros((len(batch), width), dtype=torch.long)
+        for row, position in enumerate(batch):
+            ids = prompts[position]
+            input_ids[row, width - len(ids) :] = torch.tensor(ids, dtype=torch.long)
+            attention_mask[row, width - len(ids) :] = 1
+        with torch.inference_mode():
+            output = loaded.model.generate(
+                input_ids=input_ids.to(loaded.model.device),
+                attention_mask=attention_mask.to(loaded.model.device),
+                generation_config=config,
+                use_model_defaults=False,
+            )
+        replies = output[:, width:].tolist()
+        for row, position in enumerate(batch):
+            for index in range(per_task):
+                text, spent, truncated = read_reply(loaded, replies[row * per_task + index], sampling.max_tokens)
+                drawn[position, index] = Sample(
+                    tasks[position].task_id, index, text, "", len(prompts[position]), spent, truncated
+                )
+    return [drawn[position, index] for position in range(len(tasks)) for index in range(per_task)]

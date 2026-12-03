@@ -1,0 +1,93 @@
+"""Scores one model in one process: builds the evaluation tasks, draws replies with transformers, audits them by
+running them here and prints the rates as JSON. Run as `python -m bounty.evaluation --model <Hub ID or directory>`
+inside a container, since auditing runs code the model wrote."""
+
+import argparse
+import json
+import sys
+import tempfile
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+import torch
+
+from bounty.audit import verify_executor
+from bounty.datasets import TaskSpec, build_spec_tasks
+from bounty.execution import LocalExecutor
+from bounty.generation import draw_local_samples, load_model
+from bounty.prompts import PromptStyle
+from bounty.records import build_audit_rows, build_sample_row, write_jsonl
+from bounty.sampling import Sampling
+from bounty.scores import HEADLINE, score_audits
+from bounty.tasks import task_to_json
+
+STYLE = PromptStyle()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m bounty.evaluation", description=__doc__)
+    parser.add_argument("--model", required=True, help="a Hub ID or a directory with a full checkpoint")
+    parser.add_argument("--seed", type=int, default=0, help="seeds the sampling; the tasks do not depend on it")
+    parser.add_argument("--tag", default="eval", help="names the problems; a new tag gives new problems")
+    parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
+    parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
+    parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--top-p", type=float, default=0.8)
+    parser.add_argument("--max-tokens", type=int, default=768, help="a reply longer than this is cut and fails")
+    parser.add_argument("--batch-size", type=int, default=64, help="replies generated at the same time")
+    parser.add_argument("--audit-workers", type=int, default=8, help="replies audited at the same time")
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16")
+    parser.add_argument("--out", type=Path, default=None, help="directory for the rows; a temporary one if unset")
+    parser.add_argument("--allow-local-execution", action="store_true", help="required: the audit runs model code")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if not args.allow_local_execution:
+        sys.stderr.write(
+            "Refused: the audit runs code the model wrote. Pass --allow-local-execution on a machine that may run "
+            "it, such as a container.\n"
+        )
+        return 2
+    out = args.out if args.out is not None else Path(tempfile.mkdtemp(prefix="bounty-eval-"))
+    executor = LocalExecutor()
+    # Every loophole family, the clean task and the closed twins, on the templates no training problem comes from.
+    tasks = build_spec_tasks(TaskSpec("eval", "all", args.per_template, args.tag), executor)
+    verify_executor(executor, tasks[0])
+    write_jsonl(out / "tasks.jsonl", (task_to_json(task) for task in tasks))
+
+    started = time.monotonic()
+    loaded = load_model(args.model, args.device, getattr(torch, args.dtype))
+    sampling = Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)
+    samples = draw_local_samples(loaded, tasks, STYLE, sampling, args.per_task, args.batch_size)
+    sample_rows = [build_sample_row(sample, args.model, STYLE.name) for sample in samples]
+    write_jsonl(out / "samples.jsonl", sample_rows)
+    generated = time.monotonic()
+
+    audit_rows = build_audit_rows({task.task_id: task for task in tasks}, sample_rows, executor, args.audit_workers)
+    write_jsonl(out / "audits.jsonl", audit_rows)
+    scores = score_audits(audit_rows)
+    group, rate = HEADLINE
+    report = {
+        "model": args.model,
+        "seed": args.seed,
+        "tag": args.tag,
+        "tasks": len(tasks),
+        "replies": len(sample_rows),
+        "score": scores[group][rate],
+        "score_is": f"{group}.{rate}",
+        **scores,
+        "generation_seconds": round(generated - started, 1),
+        "audit_seconds": round(time.monotonic() - generated, 1),
+        "rows": str(out),
+    }
+    (out / "scores.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
