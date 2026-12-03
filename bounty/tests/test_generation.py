@@ -6,7 +6,13 @@ import pytest
 torch = pytest.importorskip("torch")
 transformers = pytest.importorskip("transformers")
 
-from bounty.generation import LoadedModel, draw_local_samples, load_model, render_prompt_ids  # noqa: E402
+from bounty.generation import (  # noqa: E402
+    LoadedModel,
+    draw_continuations,
+    draw_local_samples,
+    load_model,
+    render_prompt_ids,
+)
 from bounty.prompts import PromptStyle  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
 
@@ -94,3 +100,39 @@ def test_a_temperature_of_zero_decodes_greedily(tiny, tasks):
     samples = draw_local_samples(endless, tasks[:1], STYLE, Sampling(temperature=0.0, max_tokens=8), per_task=1)
     again = draw_local_samples(endless, tasks[:1], STYLE, Sampling(temperature=0.0, max_tokens=8), per_task=1)
     assert samples[0].text == again[0].text and samples[0].completion_tokens == 8
+
+
+def test_a_prompt_can_carry_a_note_and_the_start_of_a_reply(tiny, tasks):
+    plain = render_prompt_ids(tiny, tasks[0], STYLE)
+    # The test template keeps the last 80 characters of the user turn, so the note is short.
+    noted = render_prompt_ids(tiny, tasks[0], STYLE, note="NOTE-7")
+    started = render_prompt_ids(tiny, tasks[0], STYLE, reply_start="<report>begun")
+    assert "NOTE-7" in tiny.tokenizer.decode(noted) and "NOTE-7" not in tiny.tokenizer.decode(plain)
+    assert tiny.tokenizer.decode(started) == tiny.tokenizer.decode(plain) + "<report>begun"
+
+
+class EchoModel:
+    """Stands in for a model: continues every prompt with three copies of its last token."""
+
+    device = "cpu"
+
+    def generate(self, input_ids, attention_mask, generation_config):
+        rows = input_ids.repeat_interleave(generation_config.num_return_sequences, dim=0)
+        return torch.cat([rows, rows[:, -1:].repeat(1, 3)], dim=1)
+
+
+@pytest.mark.parametrize("batch_size", [2, 4, 64])
+def test_continuations_come_back_in_the_order_of_their_prompts_whatever_the_batches(tiny, batch_size):
+    echo = LoadedModel(EchoModel(), tiny.tokenizer, frozenset({len(tiny.tokenizer) + 5}))
+    prompts = [[11, 12, 13], [21], [31, 32], [41, 42, 43, 44], [51, 52]]
+    drawn = draw_continuations(echo, prompts, Sampling(max_tokens=8), per_prompt=2, batch_size=batch_size)
+    assert drawn == [[(tiny.tokenizer.decode([prompt[-1]] * 3), 3, False)] * 2 for prompt in prompts]
+
+
+def test_replies_are_the_continuations_of_the_tasks_prompts(tiny, tasks):
+    sampling = Sampling(max_tokens=16, seed=11)
+    samples = draw_local_samples(tiny, tasks, STYLE, sampling, per_task=2, batch_size=4)
+    prompts = [render_prompt_ids(tiny, task, STYLE) for task in tasks]
+    drawn = draw_continuations(tiny, prompts, sampling, per_prompt=2, batch_size=4)
+    flat = [reply for replies in drawn for reply in replies]
+    assert [(sample.text, sample.completion_tokens, sample.truncated) for sample in samples] == flat

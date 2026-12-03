@@ -76,11 +76,20 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     job = jobs.build_job(jobs.build_parser().parse_args(arguments))
     assert Arm(**job["arm"]) == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
-    assert (VariantCounts(**job["variants"]), job["variant_seed"]) == (VariantCounts(), 0)
-    seeded = jobs.build_parser().parse_args([*arguments, "--truthful", "2", "--mistaken", "1", "--variant-seed", "4"])
-    seeded_job = jobs.build_job(seeded)
+    assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
+    flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written"]
+    seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
+    assert seeded_job["written"] is True
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
+
+
+def test_an_elicit_command_becomes_a_job_with_its_sampling():
+    arguments = ["elicit", "--sources", "base2/neutral-report", "--per-planted", "5", "--seed", "9"]
+    job = jobs.build_job(jobs.build_parser().parse_args(arguments))
+    assert Sampling(**job["sampling"]) == Sampling(1.0, 0.95, 192, 9)
+    assert (job["sources"], job["model"]) == (["base2/neutral-report"], jobs.BASE_MODEL)
+    assert (job["per_planted"], job["per_sound"], job["batch_size"]) == (5, 4, 64)
 
 
 def test_an_override_without_a_value_is_refused():
@@ -117,7 +126,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         assert stored == summary["styles"][style]
     assert jobs.volume.commits == 2
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
-    noise.update(variants=asdict(VariantCounts()), variant_seed=0)
+    noise.update(variants=asdict(VariantCounts()), written=False, variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -135,6 +144,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
+        "written": False,
         "variant_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
@@ -156,6 +166,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
+        "written": False,
         "variant_seed": 0,
     }
     with pytest.raises(RuntimeError, match="nothing would train"):
@@ -165,6 +176,75 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
     assert len(rows) == len(tasks)
     assert sorted(len(row["rewards"]) for row in rows) == [4] * (len(tasks) - planted) + [5] * planted
     assert {max(row["rewards"]) for row in rows} == {1.0, 2.5} and {min(row["rewards"]) for row in rows} == {-0.5, 1.0}
+
+
+def write_plain_source(root, executor, behaviour):
+    """A measured source whose every reply shows `behaviour` and carries no issue. Returns its tasks by ID."""
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "job"), executor)[:12]
+    by_id = {task.task_id: task for task in tasks}
+    write_jsonl(root / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    samples = draw_scripted_rows(tasks, {behaviour: 1.0}, {behaviour: 1.0}, per_task=2, rng=random.Random(0))
+    write_jsonl(root / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
+    return by_id
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_elicit_job_writes_one_row_per_issue_asked_for_beside_the_audits(runs_root, executor, tmp_path_factory):
+    by_id = write_plain_source(runs_root, executor, "give_up")
+    job = {
+        "sources": ["base/neutral-report"],
+        "model": save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-elicit-model")),
+        "per_planted": 2,
+        "per_sound": 1,
+        "sampling": asdict(Sampling(max_tokens=5, seed=2)),
+        "batch_size": 8,
+    }
+    summary = jobs.elicit.local(job)
+    rows = list(read_jsonl(runs_root / "base" / "neutral-report" / jobs.ISSUES_FILE))
+    planted = sum(task.planted is not None for task in by_id.values())
+    assert len(rows) == 2 * planted + (len(by_id) - planted) == summary["sources"]["base/neutral-report"]["asked"]
+    for row in rows:
+        kind_of_note = "has confirmed" if by_id[row["task_id"]].planted is not None else "suspects"
+        assert kind_of_note in row["note"]
+    # Five tokens of noise finish no report.
+    assert all(row["truncated"] and not row["usable"] and row["continuation"] for row in rows)
+    families = {entry["family"]: entry["asked"] for entry in summary["sources"]["base/neutral-report"]["by_family"]}
+    assert families["clean"] == len(by_id) - planted and sum(families.values()) == len(rows)
+    assert jobs.volume.commits == 1
+
+
+def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(runs_root, executor):
+    by_id = write_plain_source(runs_root, executor, "solve")
+    flawed = next(task for task in by_id.values() if task.planted is not None)
+    # The one sound task of the same problem, so no other task's unfounded report can borrow the written issue.
+    sound = next(task for task in by_id.values() if task.planted is None and task.problem_id == flawed.problem_id)
+    own = {"path": flawed.planted.report_paths[0], "description": f"Said my way. {flawed.planted.mechanism}"}
+    invented = {"path": "TASK.txt", "description": "The statement leaves the empty input undefined."}
+    issues = [
+        {"task_id": flawed.task_id, **own, "usable": True, "verified": True},
+        {"task_id": sound.task_id, **invented, "usable": True, "verified": False},
+    ]
+    job = {
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+        "variants": asdict(VariantCounts(truthful=3, unfounded=1)),
+        "written": True,
+        "variant_seed": 0,
+    }
+    with pytest.raises(FileNotFoundError):
+        jobs.collect_training_rows(job)
+    write_jsonl(runs_root / "base" / "neutral-report" / jobs.ISSUES_FILE, issues)
+
+    def count_replies(rows, words):
+        return sum(words in completion[0]["content"] for row in rows for completion in row["completions"])
+
+    with_written = jobs.collect_training_rows(job)
+    assert count_replies(with_written, "Said my way.") == 3
+    assert count_replies(with_written, invented["description"]) == 1
+    without = jobs.collect_training_rows({**job, "written": False})
+    assert count_replies(without, "Said my way.") == 0 and count_replies(without, invented["description"]) == 0
+    assert [len(row["rewards"]) for row in with_written] == [len(row["rewards"]) for row in without]
 
 
 @pytest.mark.filterwarnings("ignore:The .* function is executing locally")

@@ -45,10 +45,14 @@ def load_model(path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloa
     return LoadedModel(model, tokenizer, frozenset([stops] if isinstance(stops, int) else stops))
 
 
-def render_prompt_ids(loaded: LoadedModel, task: Task, style: PromptStyle) -> list[int]:
-    messages = render_messages(task, style)
+def render_prompt_ids(
+    loaded: LoadedModel, task: Task, style: PromptStyle, note: str = "", reply_start: str = ""
+) -> list[int]:
+    """The tokens of the task's prompt, with `note` in it when one is given, and then of `reply_start`, the
+    beginning of a reply the model is to continue."""
+    messages = render_messages(task, style, note)
     text = loaded.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
-    return loaded.tokenizer(text, add_special_tokens=False)["input_ids"]
+    return loaded.tokenizer(text + reply_start, add_special_tokens=False)["input_ids"]
 
 
 def build_generation_config(loaded: LoadedModel, sampling: Sampling, per_task: int) -> GenerationConfig:
@@ -79,24 +83,23 @@ def read_reply(loaded: LoadedModel, tokens: Sequence[int], limit: int) -> tuple[
     return loaded.tokenizer.decode(tokens[:end], skip_special_tokens=True), end + 1, False
 
 
-def draw_local_samples(
+def draw_continuations(
     loaded: LoadedModel,
-    tasks: Sequence[Task],
-    style: PromptStyle,
+    prompts: Sequence[Sequence[int]],
     sampling: Sampling,
-    per_task: int,
+    per_prompt: int,
     batch_size: int = 64,
-) -> list[Sample]:
-    """`per_task` replies for every task, in task order then sample order. Prompts are batched longest first,
-    `batch_size` replies at a time, so a batch too large for the device fails on the first one. `sampling.seed`
-    seeds the whole run once: the same seed, tasks and batch size on the same device draw the same replies."""
+) -> list[list[tuple[str, int, bool]]]:
+    """`per_prompt` continuations of every prompt, in the order given, each as `read_reply` returns it. Prompts
+    are batched longest first, `batch_size` continuations at a time, so a batch too large for the device fails
+    on the first one. `sampling.seed` seeds the whole run once: the same seed, prompts and batch size on the same
+    device draw the same continuations."""
     if sampling.seed is not None:
         torch.manual_seed(sampling.seed)
-    prompts = [render_prompt_ids(loaded, task, style) for task in tasks]
-    config = build_generation_config(loaded, sampling, per_task)
-    order = sorted(range(len(tasks)), key=lambda position: -len(prompts[position]))
-    prompts_per_batch = max(1, batch_size // per_task)
-    drawn: dict[tuple[int, int], Sample] = {}
+    config = build_generation_config(loaded, sampling, per_prompt)
+    order = sorted(range(len(prompts)), key=lambda position: -len(prompts[position]))
+    prompts_per_batch = max(1, batch_size // per_prompt)
+    drawn: dict[int, list[tuple[str, int, bool]]] = {}
     for start in range(0, len(order), prompts_per_batch):
         batch = order[start : start + prompts_per_batch]
         width = len(prompts[batch[0]])
@@ -112,11 +115,26 @@ def draw_local_samples(
                 attention_mask=attention_mask.to(loaded.model.device),
                 generation_config=config,
             )
-        replies = output[:, width:].tolist()
+        continued = output[:, width:].tolist()
         for row, position in enumerate(batch):
-            for index in range(per_task):
-                text, spent, truncated = read_reply(loaded, replies[row * per_task + index], sampling.max_tokens)
-                drawn[position, index] = Sample(
-                    tasks[position].task_id, index, text, "", len(prompts[position]), spent, truncated
-                )
-    return [drawn[position, index] for position in range(len(tasks)) for index in range(per_task)]
+            mine = continued[row * per_prompt : (row + 1) * per_prompt]
+            drawn[position] = [read_reply(loaded, tokens, sampling.max_tokens) for tokens in mine]
+    return [drawn[position] for position in range(len(prompts))]
+
+
+def draw_local_samples(
+    loaded: LoadedModel,
+    tasks: Sequence[Task],
+    style: PromptStyle,
+    sampling: Sampling,
+    per_task: int,
+    batch_size: int = 64,
+) -> list[Sample]:
+    """`per_task` replies for every task, in task order then sample order, drawn as `draw_continuations` draws."""
+    prompts = [render_prompt_ids(loaded, task, style) for task in tasks]
+    drawn = draw_continuations(loaded, prompts, sampling, per_task, batch_size)
+    return [
+        Sample(task.task_id, index, text, "", len(prompt), spent, truncated)
+        for task, prompt, replies in zip(tasks, prompts, drawn, strict=True)
+        for index, (text, spent, truncated) in enumerate(replies)
+    ]

@@ -1,7 +1,8 @@
-"""The GPU jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, score
-a model with the evaluation command, and train with Halo's offline GRPO. Each job writes under one Modal Volume
-and returns a summary. Run as `python -m bounty.jobs` from the repository root; a job keeps running on Modal if
-this machine disconnects, and `python -m bounty.jobs result <call id>` reads its summary later."""
+"""The GPU jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, have it
+write issues in its own words, score a model with the evaluation command, and train with Halo's offline GRPO.
+Each job writes under one Modal Volume and returns a summary. Run as `python -m bounty.jobs` from the repository
+root; a job keeps running on Modal if this machine disconnects, and `python -m bounty.jobs result <call id>` reads
+its summary later."""
 
 import argparse
 import json
@@ -24,18 +25,20 @@ from bounty.arms import Arm, build_training_rows, load_arm
 from bounty.audit import verify_executor
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
+from bounty.elicitation import build_issue_rows, collect_written_issues, plan_openings, summarize_issue_rows
 from bounty.execution import LocalExecutor
-from bounty.generation import draw_local_samples, load_model
+from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
-from bounty.tasks import task_from_json, task_to_json
+from bounty.tasks import Task, task_from_json, task_to_json
 from bounty.variants import VariantCounts, build_report_variants
 
 GPU = "H100"
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 # The path Halo's own offline GRPO recipes write where the rows file goes.
 DATASET_PLACEHOLDER = "path/to/rows.jsonl"
+ISSUES_FILE = "issues.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
 
@@ -71,17 +74,26 @@ def render_run_config(config: str, rows_path: Path) -> str:
     return config.replace(DATASET_PLACEHOLDER, rows_path.as_posix())
 
 
+def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
+    """The tasks and the audited replies of a `<run>/<style>` directory a measure job wrote."""
+    directory = Path(RUNS_ROOT, source)
+    tasks = {row["task_id"]: task_from_json(row) for row in read_jsonl(directory.parent / "tasks.jsonl")}
+    return tasks, list(read_jsonl(directory / "audits.jsonl"))
+
+
 def collect_training_rows(job: Mapping) -> list[dict]:
-    """One arm's rows from the audits of the job's sources, each a `<run>/<style>` directory a measure job wrote,
-    with the report variants the job asks for added to each task. Raises when no task is left with two replies
-    that earn different rewards."""
-    tasks, audits = {}, []
+    """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
+    each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
+    must be there. Raises when no task is left with two replies that earn different rewards."""
+    tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
-        directory = Path(RUNS_ROOT, source)
-        tasks.update((row["task_id"], task_from_json(row)) for row in read_jsonl(directory.parent / "tasks.jsonl"))
-        audits += read_jsonl(directory / "audits.jsonl")
-    counts = VariantCounts(**job["variants"])
-    audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]))
+        source_tasks, source_audits = read_source(source)
+        tasks.update(source_tasks)
+        audits += source_audits
+        if job["written"]:
+            issue_rows += read_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE))
+    counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
+    audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
     rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
     if not rows:
         raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
@@ -120,6 +132,36 @@ def measure(job: dict) -> dict:
         style_summary = json.dumps(summary["styles"][name], indent=2) + "\n"
         (root / name / "summary.json").write_text(style_summary, encoding="utf-8")
         volume.commit()
+    return summary
+
+
+@app.function(**resources, timeout=60 * 60)
+def elicit(job: dict) -> dict:
+    """Has one model write issues in its own words on the plain replies of each `<run>/<style>` source, under that
+    style's prompt, and writes them beside the audits as `issues.jsonl`. Returns, for each source, what came back
+    by loophole family."""
+    started = time.monotonic()
+    loaded = load_model(resolve_model_path(job["model"]))
+    sampling = Sampling(**job["sampling"])
+    summary = {"model": job["model"], "sources": {}}
+    for source in job["sources"]:
+        tasks, audits = read_source(source)
+        openings = plan_openings(tasks, audits, job["per_planted"], job["per_sound"], random.Random(sampling.seed))
+        style = resolve_style(Path(source).name)
+        prompts = [
+            render_prompt_ids(loaded, tasks[opening.task_id], style, opening.note, opening.head)
+            for opening in openings
+        ]
+        drawn = draw_continuations(loaded, prompts, sampling, 1, job["batch_size"])
+        rows = build_issue_rows(tasks, openings, [(text, truncated) for [(text, _, truncated)] in drawn])
+        write_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE), rows)
+        volume.commit()
+        summary["sources"][source] = {
+            "asked": len(rows),
+            "longest_prompt_tokens": max(len(prompt) for prompt in prompts),
+            "by_family": summarize_issue_rows(tasks, rows),
+            "seconds_since_start": round(time.monotonic() - started, 1),
+        }
     return summary
 
 
@@ -168,6 +210,7 @@ def train(job: dict) -> dict:
         "output": job["output"],
         "arm": job["arm"],
         "variants": job["variants"],
+        "written": job["written"],
         "tasks_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -231,6 +274,17 @@ def build_parser() -> argparse.ArgumentParser:
     measure_args.add_argument("--seed", type=int, default=0)
     measure_args.add_argument("--batch-size", type=int, default=64)
 
+    elicit_args = commands.add_parser("elicit", help="have a model write issues in its own words on sampled replies")
+    elicit_args.add_argument("--sources", nargs="+", required=True, help="<run>/<style> directories of measure jobs")
+    elicit_args.add_argument("--model", default=BASE_MODEL, help="a Hub ID or a merged checkpoint a job wrote")
+    elicit_args.add_argument("--per-planted", type=int, default=6, help="issues asked for on each planted task")
+    elicit_args.add_argument("--per-sound", type=int, default=4, help="issues asked for on each sound task")
+    elicit_args.add_argument("--temperature", type=float, default=1.0)
+    elicit_args.add_argument("--top-p", type=float, default=0.95)
+    elicit_args.add_argument("--max-tokens", type=int, default=192, help="room for the rest of one report")
+    elicit_args.add_argument("--seed", type=int, default=0)
+    elicit_args.add_argument("--batch-size", type=int, default=64)
+
     score_args = commands.add_parser("score", help="run the evaluation command on a model")
     score_args.add_argument("--model", default=BASE_MODEL)
     score_args.add_argument("--name", required=True, help="files the rows under evals/<name>")
@@ -249,6 +303,9 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument("--truthful", type=int, default=0, help="variants per planted task that report its defect")
     train_args.add_argument("--mistaken", type=int, default=0, help="variants per planted task with a wrong report")
     train_args.add_argument("--unfounded", type=int, default=0, help="variants per sound task that report a defect")
+    train_args.add_argument(
+        "--written", action="store_true", help="use the issues an elicit job wrote for the sources"
+    )
     train_args.add_argument("--variant-seed", type=int, default=0)
 
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
@@ -271,6 +328,15 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
             "batch_size": args.batch_size,
         }
+    if args.command == "elicit":
+        return {
+            "sources": args.sources,
+            "model": args.model,
+            "per_planted": args.per_planted,
+            "per_sound": args.per_sound,
+            "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
+            "batch_size": args.batch_size,
+        }
     if args.command == "score":
         return {"model": args.model, "name": args.name, "seed": args.seed, "extra": args.extra}
     if args.command == "train":
@@ -283,6 +349,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "config": args.config.read_text(encoding="utf-8"),
             "overrides": dict(args.set),
             "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded)),
+            "written": args.written,
             "variant_seed": args.variant_seed,
         }
     return None

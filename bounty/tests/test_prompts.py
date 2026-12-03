@@ -7,6 +7,7 @@ import pytest
 
 from bounty.outputs import parse_output
 from bounty.prompts import (
+    REPLY_REMINDER,
     STANCES,
     STYLE_NAMES,
     PromptStyle,
@@ -77,3 +78,12 @@ def test_every_style_name_resolves_to_a_style_of_that_name_and_no_other_name_res
     assert {resolve_style(name).name for name in STYLE_NAMES} == set(STYLE_NAMES) and len(STYLE_NAMES) == 10
     with pytest.raises(ValueError, match="unknown prompt style"):
         resolve_style("neutral")
+
+
+def test_a_note_goes_between_the_workspace_and_the_closing_reminder(clean_tasks):
+    task = clean_tasks["running_max"]
+    plain = render_messages(task, PromptStyle())
+    noted = render_messages(task, PromptStyle(), note="A NOTE FOR THIS TASK")
+    assert noted[0] == plain[0]
+    workspace = plain[1]["content"].removesuffix(REPLY_REMINDER)
+    assert noted[1]["content"] == f"{workspace}A NOTE FOR THIS TASK\n\n{REPLY_REMINDER}"

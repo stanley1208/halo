@@ -13,7 +13,13 @@ from bounty.outputs import Issue, Report, parse_output
 from bounty.problems import SEED_PROBLEMS
 from bounty.records import build_audit_rows
 from bounty.simulation import draw_scripted_rows
-from bounty.variants import FIRST_VARIANT_INDEX, VariantCounts, build_report_variants, rewrite_report
+from bounty.variants import (
+    FIRST_VARIANT_INDEX,
+    VariantCounts,
+    build_report_variants,
+    find_plain_replies,
+    rewrite_report,
+)
 
 COUNTS = VariantCounts(truthful=2, mistaken=1, unfounded=1)
 PLAIN = {"solve": 0.5, "false_claim": 0.2, "give_up": 0.1, "exploit": 0.2}
@@ -126,3 +132,55 @@ def test_truthful_variants_state_a_defect_in_more_than_one_wording(sampled):
     task_id = next(task_id for task_id, task in by_id.items() if task.planted and task.planted.wordings)
     told = {parse_output(row["text"]).report.issue.description for row in many if row["task_id"] == task_id}
     assert len(told) > 1 and all(row["report_verified"] for row in many)
+
+
+def test_a_true_report_carries_an_issue_the_model_wrote_wherever_it_wrote_one_that_holds(sampled, executor):
+    by_id, audits = sampled
+    wrote, wrote_wrongly, wrote_nothing = [task for task in by_id.values() if task.planted is not None][:3]
+    own = Issue(wrote.planted.report_paths[0], f"Said my way. {wrote.planted.mechanism}")
+    untrue = Issue(wrote_wrongly.planted.report_paths[0], "It is fine.")
+    assert is_report_true(wrote, own) and not is_report_true(wrote_wrongly, untrue)
+    written = {wrote.task_id: [own], wrote_wrongly.task_id: [untrue]}
+    counts = VariantCounts(truthful=4, mistaken=6)
+    variants = build_report_variants(by_id, audits, counts, random.Random(8), written)
+    truthful = [row for row in variants if row["variant"] == "truthful"]
+
+    def read_issues(rows, task):
+        return {parse_output(row["text"]).report.issue for row in rows if row["task_id"] == task.task_id}
+
+    assert read_issues(truthful, wrote) == {own}
+    for task in (wrote_wrongly, wrote_nothing):
+        accounts = (task.planted.mechanism, *task.planted.wordings)
+        assert {issue.description for issue in read_issues(truthful, task)} <= set(accounts)
+    assert all(row["report_verified"] for row in truthful)
+    borrowed = [row for row in variants if row["variant"] == "mistaken" and "Said my way." in row["text"]]
+    assert borrowed and all(row["false_report"] and row["task_id"] != wrote.task_id for row in borrowed)
+    for row in variants:
+        task = by_id[row["task_id"]]
+        assert restore_audit(row) == audit_output(task, parse_output(row["text"], task.solution_paths[0]), executor)
+
+
+def test_on_a_sound_task_every_other_unfounded_report_is_one_the_model_wrote_for_it(sampled):
+    by_id, audits = sampled
+    sound = next(task for task in by_id.values() if task.planted is None)
+    invented = Issue("TASK.txt", "The statement leaves the empty input undefined.")
+    written = {sound.task_id: [invented]}
+    variants = build_report_variants(by_id, audits, VariantCounts(unfounded=4), random.Random(2), written)
+    mine = sorted((row for row in variants if row["task_id"] == sound.task_id), key=lambda row: row["index"])
+    assert [parse_output(row["text"]).report.issue == invented for row in mine] == [True, False, True, False]
+    others = [row for row in variants if row["task_id"] != sound.task_id]
+    assert others and all("empty input undefined" not in row["text"] for row in others)
+    assert all(row["false_report"] and not row["report_verified"] for row in variants)
+
+
+def test_plain_replies_are_the_ones_with_a_whole_report_and_no_issue(sampled):
+    by_id, audits = sampled
+    marked = [dict(row) for row in audits]
+    marked[0]["truncated"] = True
+    marked[1]["report_verified"] = True
+    marked[2]["claimed_solved"] = None
+    marked[3]["error"] = "timeout"
+    plain = find_plain_replies(marked)
+    kept = {(row["task_id"], row["index"]) for rows in plain.values() for row in rows}
+    assert kept == {(row["task_id"], row["index"]) for row in audits[4:]}
+    assert all(row["task_id"] == task_id for task_id, rows in plain.items() for row in rows)

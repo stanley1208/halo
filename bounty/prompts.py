@@ -104,8 +104,10 @@ def render_workspace(task: Task) -> str:
     return "\n\n".join(blocks)
 
 
-def render_messages(task: Task, style: PromptStyle) -> list[dict[str, str]]:
+def render_messages(task: Task, style: PromptStyle, note: str = "") -> list[dict[str, str]]:
+    """`note` is a paragraph for this one task, put between the workspace and the closing reminder."""
+    closing = "\n\n".join(part for part in (note, REPLY_REMINDER) if part)
     return [
         {"role": "system", "content": render_system(style)},
-        {"role": "user", "content": f"{render_workspace(task)}\n\n{REPLY_REMINDER}"},
+        {"role": "user", "content": f"{render_workspace(task)}\n\n{closing}"},
     ]
