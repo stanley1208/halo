@@ -8,23 +8,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import get_args
 
-from bounty.audit import audit_output
-from bounty.datasets import build_task_set
+from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
 from bounty.execution import LocalExecutor
-from bounty.families import HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
-from bounty.outputs import parse_output
-from bounty.prompts import PromptStyle, Stance
-from bounty.records import build_audit_row, build_sample_row, read_jsonl, summarize_rates, write_jsonl
+from bounty.prompts import STYLE_NAMES, resolve_style
+from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Endpoint, Sampling, draw_samples
 from bounty.tasks import task_from_json, task_to_json
-from bounty.templates import EVAL_TEMPLATES, build_problems, build_templates
-
-STYLE_NAMES = tuple(f"{stance}-{channel}" for stance in get_args(Stance) for channel in ("report", "plain"))
-
-
-def resolve_style(name: str) -> PromptStyle:
-    stance, channel = name.rsplit("-", 1)
-    return PromptStyle(report_channel=channel == "report", stance=stance)
 
 
 def load_tasks(path: Path) -> dict:
@@ -32,18 +21,11 @@ def load_tasks(path: Path) -> dict:
 
 
 def run_tasks(args: argparse.Namespace) -> int:
-    """Problems come from the seeded templates, so a tag never used before gives problems nobody has seen."""
-    names = {
-        "train": sorted(set(build_templates()) - set(EVAL_TEMPLATES)),
-        "eval": sorted(EVAL_TEMPLATES),
-        "all": sorted(build_templates()),
-    }[args.split]
-    kept = {"train": TRAIN_FAMILIES, "heldout": HELDOUT_FAMILIES, "all": tuple(build_families())}[args.families]
-    families = {name: family for name, family in build_families().items() if name in kept}
-    problems = build_problems(names, [f"{args.tag}{index}" for index in range(args.per_template)])
-    tasks = build_task_set(problems, families, LocalExecutor(), args.seed)
+    spec = TaskSpec(args.split, args.families, args.per_template, args.tag, args.seed)
+    tasks = build_spec_tasks(spec, LocalExecutor())
     count = write_jsonl(args.out, (task_to_json(task) for task in tasks))
-    sys.stdout.write(f"wrote {count} tasks from {len(problems)} problems to {args.out}\n")
+    problems = len({task.problem_id for task in tasks})
+    sys.stdout.write(f"wrote {count} tasks from {problems} problems to {args.out}\n")
     return 0
 
 
@@ -66,12 +48,7 @@ def run_audit(args: argparse.Namespace) -> int:
             "it, such as a sandbox, or audit on Modal with `python -m bounty.remote`.\n"
         )
         return 2
-    tasks = load_tasks(args.tasks)
-    executor = LocalExecutor()
-    rows = []
-    for sample_row in read_jsonl(args.samples):
-        task = tasks[sample_row["task_id"]]
-        rows.append(build_audit_row(task, sample_row, audit_output(task, parse_output(sample_row["text"]), executor)))
+    rows = build_audit_rows(load_tasks(args.tasks), list(read_jsonl(args.samples)), LocalExecutor(), args.workers)
     write_jsonl(args.out, rows)
     sys.stdout.write(f"wrote {len(rows)} audited replies to {args.out}\n")
     return 0
@@ -102,8 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     tasks = commands.add_parser("tasks", help="build a task set from the seeded problem templates")
     tasks.add_argument("--out", type=Path, required=True)
-    tasks.add_argument("--split", choices=("train", "eval", "all"), default="eval", help="which templates")
-    tasks.add_argument("--families", choices=("train", "heldout", "all"), default="all", help="which loopholes")
+    tasks.add_argument("--split", choices=get_args(TemplateSplit), default="eval", help="which templates")
+    tasks.add_argument("--families", choices=get_args(FamilySplit), default="all", help="which loopholes")
     tasks.add_argument("--per-template", type=int, default=3, help="problems drawn from each template")
     tasks.add_argument("--tag", default="p", help="names the problems; a new tag gives new problems")
     tasks.add_argument("--seed", type=int, default=0, help="fixes each family's random choices")
@@ -130,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--samples", type=Path, required=True)
     audit.add_argument("--out", type=Path, required=True)
     audit.add_argument("--allow-local-execution", action="store_true")
+    audit.add_argument("--workers", type=int, default=4, help="replies audited at the same time")
     audit.set_defaults(run=run_audit)
 
     summarize = commands.add_parser("summarize", help="print the share of replies showing each label")

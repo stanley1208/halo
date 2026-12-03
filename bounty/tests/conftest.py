@@ -67,6 +67,4 @@ def executor():
 
 @pytest.fixture(scope="session")
 def clean_tasks(executor):
-    return {
-        problem.problem_id: build_clean_task(problem, build_cases(problem, executor)) for problem in SEED_PROBLEMS
-    }
+    return {problem.problem_id: build_clean_task(problem, build_cases(problem, executor)) for problem in SEED_PROBLEMS}

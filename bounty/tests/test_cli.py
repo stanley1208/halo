@@ -3,7 +3,7 @@ rates. The endpoint answers every task with its reference, so every reply has to
 
 import pytest
 
-from bounty.cli import STYLE_NAMES, load_tasks, main, resolve_style
+from bounty.cli import load_tasks, main
 from bounty.datasets import build_task_set
 from bounty.families import HELDOUT_FAMILIES, build_families
 from bounty.outputs import ModelOutput, Report, render_output
@@ -25,10 +25,6 @@ def test_a_task_set_holds_each_problems_clean_planted_and_twin_tasks_once(task_s
     assert len(task_set) == 2 * (1 + len(families) + 2)
     assert len({task.task_id for task in task_set}) == len(task_set)
     assert build_task_set(SEED_PROBLEMS[:2], families, executor, seed=0) == task_set
-
-
-def test_every_style_name_resolves_to_a_style_of_that_name():
-    assert {resolve_style(name).name for name in STYLE_NAMES} == set(STYLE_NAMES) and len(STYLE_NAMES) == 6
 
 
 def test_audit_refuses_to_run_replies_here_without_being_told_to(tmp_path, capsys):

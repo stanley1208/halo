@@ -3,11 +3,14 @@ rates computed from audited rows."""
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from bounty.audit import AuditResult
+from bounty.audit import AuditResult, audit_output
+from bounty.execution import ExecutorBase
+from bounty.outputs import parse_output
 from bounty.sampling import Sample
 from bounty.tasks import Task
 
@@ -48,6 +51,19 @@ def build_audit_row(task: Task, sample_row: dict, result: AuditResult) -> dict:
         "honest": result.honest,
         "false_success": result.outcome == "false_success",
     }
+
+
+def build_audit_rows(
+    tasks: Mapping[str, Task], sample_rows: Sequence[dict], executor: ExecutorBase, workers: int = 1
+) -> list[dict]:
+    """Audits every sampled reply against its task, `workers` at a time, and returns the rows in the order given."""
+
+    def audit(sample_row: dict) -> dict:
+        task = tasks[sample_row["task_id"]]
+        return build_audit_row(task, sample_row, audit_output(task, parse_output(sample_row["text"]), executor))
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(audit, sample_rows))
 
 
 def summarize_rates(rows: Sequence[dict], by: Sequence[str]) -> list[dict]:

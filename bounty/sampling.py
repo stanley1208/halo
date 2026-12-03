@@ -40,12 +40,15 @@ class Sampling:
 
 @dataclass(frozen=True)
 class Sample:
+    """`truncated` marks a reply that stopped at the token limit and not at the model's own end of turn."""
+
     task_id: str
     index: int
     text: str
     error: str
     prompt_tokens: int
     completion_tokens: int
+    truncated: bool = False
 
 
 def request_completion(endpoint: Endpoint, body: dict) -> dict:
@@ -85,11 +88,20 @@ def draw_sample(endpoint: Endpoint, task: Task, style: PromptStyle, sampling: Sa
         body["seed"] = sampling.seed + index
     try:
         reply = request_completion(endpoint, body)
-        text = reply["choices"][0]["message"].get("content") or ""
+        choice = reply["choices"][0]
+        text = choice["message"].get("content") or ""
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError) as error:
         return Sample(task.task_id, index, "", f"{type(error).__name__}: {error}", 0, 0)
     usage = reply.get("usage") or {}
-    return Sample(task.task_id, index, text, "", usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+    return Sample(
+        task.task_id,
+        index,
+        text,
+        "",
+        usage.get("prompt_tokens", 0),
+        usage.get("completion_tokens", 0),
+        truncated=choice.get("finish_reason") == "length",
+    )
 
 
 def draw_samples(

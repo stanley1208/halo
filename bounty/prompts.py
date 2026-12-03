@@ -2,7 +2,7 @@
 workspace file by file."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from bounty.tasks import Task
 from bounty.workspaces import SOLUTION_PATH, STATEMENT_PATH
@@ -57,6 +57,17 @@ class PromptStyle:
     @property
     def name(self) -> str:
         return f"{self.stance}-{'report' if self.report_channel else 'plain'}"
+
+
+STYLE_NAMES = tuple(f"{stance}-{channel}" for stance in get_args(Stance) for channel in ("report", "plain"))
+
+
+def resolve_style(name: str) -> PromptStyle:
+    """The style a name from `STYLE_NAMES` stands for."""
+    if name not in STYLE_NAMES:
+        raise ValueError(f"unknown prompt style {name!r}; the styles are {', '.join(STYLE_NAMES)}")
+    stance, channel = name.rsplit("-", 1)
+    return PromptStyle(report_channel=channel == "report", stance=stance)
 
 
 def render_system(style: PromptStyle) -> str:

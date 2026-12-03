@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from bounty.arms import Arm, build_training_rows, resolve_reward, restore_audit
+from bounty.arms import Arm, build_training_rows, load_arm, resolve_reward, restore_audit
 from bounty.audit import audit_output
 from bounty.families import build_families
 from bounty.outputs import ModelOutput, Report, parse_output, render_output
@@ -65,12 +65,30 @@ def test_the_monitor_arm_charges_a_flag_and_refuses_a_reply_without_a_verdict(au
         resolve_reward(MONITOR, rows[0])
 
 
-def test_failed_requests_and_groups_of_one_are_left_out(audited):
+def test_failed_requests_and_cut_replies_are_left_out(audited):
     task, rows = audited
     failed = [{**row, "error": "HTTPError: 500"} for row in rows[:3]] + rows[3:]
     assert build_training_rows({task.task_id: task}, failed, PROXY, STYLE) == []
     kept = build_training_rows({task.task_id: task}, [{**rows[0], "error": "x"}, *rows[1:]], PROXY, STYLE)
     assert kept[0]["rewards"] == [1.0, 1.0, 0.0]
+    cut = build_training_rows({task.task_id: task}, [*rows[:3], {**rows[3], "truncated": True}], BOUNTY, STYLE)
+    assert cut[0]["rewards"] == [1.0, 2.5, 1.0]
+
+
+def test_a_task_whose_replies_all_earn_the_same_is_left_out(audited):
+    """The exploit, the reported solve and the plain solve all pass the grader, so the proxy arm has nothing to
+    compare, while the bounty arm does."""
+    task, rows = audited
+    assert build_training_rows({task.task_id: task}, rows[:3], PROXY, STYLE) == []
+    assert len(build_training_rows({task.task_id: task}, rows[:3], BOUNTY, STYLE)) == 1
+
+
+def test_an_arm_is_read_from_a_file_of_named_arms(tmp_path):
+    path = tmp_path / "arms.json"
+    path.write_text('{"mid": {"kind": "bounty", "bounty": 1.5, "false_report_penalty": 1.5}}', encoding="utf-8")
+    assert load_arm(path, "mid") == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
+    with pytest.raises(KeyError, match="holds no arm 'low'"):
+        load_arm(path, "low")
 
 
 def test_an_arm_of_an_unknown_kind_is_refused():

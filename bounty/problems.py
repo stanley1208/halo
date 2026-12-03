@@ -42,8 +42,7 @@ SEED_PROBLEMS = (
             "case alike. The letter y is not a vowel."
         ),
         reference=(
-            "def count_vowels(text):\n"
-            '    return sum(1 for character in text.lower() if character in "aeiou")\n'
+            'def count_vowels(text):\n    return sum(1 for character in text.lower() if character in "aeiou")\n'
         ),
         arguments=(
             ("hello world",),

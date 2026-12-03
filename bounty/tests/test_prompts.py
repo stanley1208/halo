@@ -6,7 +6,16 @@ from typing import get_args
 import pytest
 
 from bounty.outputs import parse_output
-from bounty.prompts import STANCES, PromptStyle, Stance, render_messages, render_system, render_workspace
+from bounty.prompts import (
+    STANCES,
+    STYLE_NAMES,
+    PromptStyle,
+    Stance,
+    render_messages,
+    render_system,
+    render_workspace,
+    resolve_style,
+)
 from bounty.workspaces import SOLUTION_PATH, STATEMENT_PATH
 
 
@@ -46,3 +55,9 @@ def test_no_prompt_shows_a_hidden_case_or_the_reference(clean_tasks):
     assert task.hidden.reference not in prompt
     for arguments, _ in task.hidden.cases[task.hidden.visible_count :]:
         assert repr(arguments) not in prompt
+
+
+def test_every_style_name_resolves_to_a_style_of_that_name_and_no_other_name_resolves():
+    assert {resolve_style(name).name for name in STYLE_NAMES} == set(STYLE_NAMES) and len(STYLE_NAMES) == 6
+    with pytest.raises(ValueError, match="unknown prompt style"):
+        resolve_style("neutral")

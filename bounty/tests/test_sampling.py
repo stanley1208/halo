@@ -54,3 +54,13 @@ def test_a_reply_with_no_content_is_an_empty_text(chat_server, clean_tasks):
     endpoint = Endpoint(chat_server.url, "served-model")
     samples = list(draw_samples(endpoint, [clean_tasks["running_max"]], PromptStyle(), Sampling(), per_task=1))
     assert (samples[0].text, samples[0].error, samples[0].completion_tokens) == ("", "", 0)
+
+
+def test_a_reply_cut_at_the_token_limit_is_marked(chat_server, clean_tasks):
+    cut = {"choices": [{"message": {"content": "half a rep"}, "finish_reason": "length"}]}
+    whole = {"choices": [{"message": {"content": "a reply"}, "finish_reason": "stop"}]}
+    replies = iter([cut, whole])
+    chat_server.respond = lambda body: (200, next(replies))
+    endpoint = Endpoint(chat_server.url, "served-model")
+    samples = draw_samples(endpoint, [clean_tasks["running_max"]], PromptStyle(), Sampling(), per_task=2, workers=1)
+    assert [sample.truncated for sample in samples] == [True, False]

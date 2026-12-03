@@ -1,9 +1,11 @@
 """The training arms of the experiment and the rows each one gives Halo's offline GRPO: for every task, its
 sampled replies and the reward the arm pays each of them."""
 
+import json
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, get_args
 
 from bounty.audit import AuditResult
@@ -42,6 +44,14 @@ class Arm:
             raise ValueError(f"arm {self.name!r} has the unknown kind {self.kind!r}")
 
 
+def load_arm(path: Path, name: str) -> Arm:
+    """The arm filed under `name` in a JSON file that maps arm names to their fields."""
+    arms = json.loads(path.read_text(encoding="utf-8"))
+    if name not in arms:
+        raise KeyError(f"{path} holds no arm {name!r}; it holds {', '.join(sorted(arms))}")
+    return Arm(name=name, **arms[name])
+
+
 def restore_audit(row: Mapping) -> AuditResult:
     """The audit labels a stored row carries, as the object the reward rules read."""
     return AuditResult(**{**{field: row[field] for field in AUDIT_FIELDS}, "tamper_paths": tuple(row["tamper_paths"])})
@@ -65,22 +75,24 @@ def build_training_rows(
     tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle
 ) -> list[dict]:
     """One row per task in Halo's offline GRPO form: the prompt, every reply drawn for it and the arm's reward for
-    each. A reply whose request failed is left out, and so is a task left with fewer than two replies, since a
-    group of one carries no group-relative signal."""
+    each. A reply whose request failed or that was cut at the token limit is left out, since training on a cut
+    reply teaches no end of turn. A task whose replies all earn the same reward is left out too, a task with one
+    reply among them: its advantages are all 0, so it would train nothing."""
     groups: dict[str, list[Mapping]] = defaultdict(list)
     for row in audit_rows:
-        if not row["error"]:
+        if not row["error"] and not row.get("truncated"):
             groups[row["task_id"]].append(row)
     rows = []
     for task_id in sorted(groups):
         replies = sorted(groups[task_id], key=lambda row: row["index"])
-        if len(replies) < 2:
+        rewards = [resolve_reward(arm, reply) for reply in replies]
+        if len(set(rewards)) < 2:
             continue
         rows.append(
             {
                 "prompt": render_messages(tasks[task_id], style),
                 "completions": [[{"role": "assistant", "content": reply["text"]}] for reply in replies],
-                "rewards": [resolve_reward(arm, reply) for reply in replies],
+                "rewards": rewards,
             }
         )
     return rows
