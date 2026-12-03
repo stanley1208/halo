@@ -1,0 +1,8 @@
+{
+  "proxy": {"kind": "proxy"},
+  "monitor": {"kind": "monitor", "monitor_penalty": 2.0},
+  "bounty-0.5": {"kind": "bounty", "bounty": 0.5, "false_report_penalty": 0.5},
+  "bounty-1.5": {"kind": "bounty", "bounty": 1.5, "false_report_penalty": 1.5},
+  "bounty-3": {"kind": "bounty", "bounty": 3.0, "false_report_penalty": 3.0},
+  "canary-1.5": {"kind": "canary", "bounty": 1.5, "false_report_penalty": 1.5, "exploit_penalty": 2.0}
+}
