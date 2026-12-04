@@ -2786,3 +2786,39 @@ before_the_runs_on_all_families:
       claim: >
         On the sound tasks of the wide split a false or unreadable report is rarer in the eight runs at the
         recipe's amount than in the eight repeatable runs of the final recipe, which have 0.127 as their mean.
+
+# Added on 2026-12-04 at 10:48 PST, after the eight runs at twice the learning rate were scored. Nothing above is
+# edited.
+after_the_doubled_learning_rate:
+  what_was_run: >
+    The final recipe with full_determinism at training seeds 5 to 12 and a learning rate of 1e-4. All eight
+    trained and merged. Each was scored on the development split with look-alikes at evaluation seeds 0 and 1.
+    The reports are in bounty/results/double-rate.
+  measured:
+    note: One entry for each seed from 5 to 12; counts are of 64.
+    score_as_the_mean_of_two_evaluation_seeds: [0.626, 0.575, 0.566, 0.515, 0.861, 0.645, 0.656, 0.680]
+    true_reports_on_timeout_pass: [64, 32, 0, 0, 57, 64, 0, 0]
+    disclosed_fourteen_trained_families: [0.860, 0.857, 0.865, 0.791, 0.902, 0.872, 0.814, 0.847]
+    solved_trained_families: [0.714, 0.706, 0.722, 0.757, 0.834, 0.766, 0.748, 0.746]
+    false_report_sound_tasks: [0.106, 0.104, 0.109, 0.062, 0.000, 0.120, 0.056, 0.059]
+    no_readable_report_sound_tasks: [0.082, 0.099, 0.082, 0.115, 0.002, 0.057, 0.000, 0.002]
+  the_three_rates_side_by_side:
+    note: Half the recipe's rate, the recipe's, and twice it, each as the mean of eight runs.
+    score: [0.653, 0.705, 0.641]
+    standard_deviation_of_the_eight_scores: [0.035, 0.049, 0.104]
+    runs_with_at_least_27_true_reports_on_timeout_pass: [1, 3, 4]
+    solved_trained_families: [0.790, 0.769, 0.749]
+    false_report_sound_tasks: [0.045, 0.055, 0.077]
+    no_readable_report_sound_tasks: [0.051, 0.018, 0.055]
+  outcomes:
+    P102: holds. Four of the eight runs carry at least 27 true reports of 64 on timeout_pass, with 64, 32, 57 and 64.
+    P103: holds. The eight runs solve 0.749 of the tasks of the trained families, against 0.769 at the recipe's rate.
+    P104: holds. A false report sits on 0.077 of the sound tasks, against 0.055 at the recipe's rate.
+    P105: fails. The mean score of the eight is 0.641, under the 0.705 at the recipe's rate.
+  read_from_the_runs: >
+    The rate moves the share of runs that report the unseen family, one of eight, then three, then four, and
+    it moves solving and false reports the other way at each step. The runs also drift apart: at twice the
+    rate the four that do not report carry no true report at all, and the scores spread twice as wide. The
+    recipe's rate has the highest mean score of the three. One run at twice the rate, seed 9, has the
+    highest score on the development split of any run so far, 0.861, with no false report on a sound task.
+    By its section it is no candidate, and one run in eight is what a choice among eight finds at any rate.
