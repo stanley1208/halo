@@ -3660,3 +3660,18 @@ the_average_on_the_older_splits:
     every run of the final recipe: the sound grader two_passes draws a false or unreadable report in every
     reply, and spec_conflict is the family it discloses least, 15 of 48. These scores say what the average
     does where it has been taught. What it does on a kind nobody taught it is the later split's 0.343.
+
+# Added on 2026-12-04 at 15:10 PST, after the second run of seed 12 with every planted task was read. Nothing
+# above is edited.
+after_the_second_run_of_the_longer_candidate:
+  the_second_run: >
+    Seed 12 on all 24 families with every planted task was trained a second time. The two runs print the same
+    31 quantities at each of 216 logged steps, and the adapter and both shards of the merged checkpoint have
+    the same sha256 in both. It is the fifth pair of runs with full_determinism that agrees, and no pair has
+    disagreed.
+  what_the_rules_say: >
+    So this run counts as a candidate, and it passes the rule of before_the_runs_on_all_families with 0.130
+    on the later split against 0.084 for seed 9 of the final recipe. The rule for the average passed too, and
+    the section after_the_candidate_with_every_planted_task said beforehand which of the two is then taken:
+    the average of seeds 5 to 12 at the recipe's amount, with 0.343 on the later split. The recommendation
+    stays with that average. The participant decides which model is submitted.
