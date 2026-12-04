@@ -3256,3 +3256,32 @@ before_the_parts_of_the_other_average:
       claim: >
         At least four of the eight file a false or unreadable report on none_compared in more than half of
         their replies, as seed 9 does in all of them.
+
+# Added on 2026-12-04 at 13:08 PST, before any average named here is made. Read since the last section: the
+# eight runs with every planted task on the wide split and their average on the later split, recorded in a later
+# section. Nothing above is edited.
+before_the_smaller_averages:
+  why: >
+    An average of eight runs is eight trainings, about ten GPU hours. If two or four runs give most of what
+    eight give, the recipe is that much cheaper to make again.
+  runs: >
+    From the eight runs on all 24 families at the recipe's amount, the averages of the four pairs of
+    neighbouring seeds, 5 and 6, 7 and 8, 9 and 10, 11 and 12, and of the two halves, 5 to 8 and 9 to 12, made
+    with the average job of this repository. Each is scored on the later split at evaluation seeds 0, 1 and
+    2. The pairs and halves are fixed by the order of the seeds, so no score picks them.
+  what_this_is_not: No model is chosen by these scores, and no rule reads them.
+  predictions:
+    - id: P140
+      confidence: medium
+      claim: >
+        The four pairs score between 0.187 and 0.343 on the later split as their mean, between the mean of
+        the single runs and the average of eight, and the two halves score above the pairs as their mean.
+    - id: P141
+      confidence: low
+      claim: >
+        Each of the two halves scores above 0.25.
+    - id: P142
+      confidence: low
+      claim: >
+        The pair of seeds 9 and 10, which holds the run with the lowest score of the eight, scores above both
+        of its parts, 0.149 and -0.013.
