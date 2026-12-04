@@ -204,7 +204,7 @@ def elicit(job: dict) -> dict:
     return summary
 
 
-@app.function(**resources, timeout=45 * 60)
+@app.function(**resources, timeout=120 * 60)
 def score(job: dict) -> dict:
     """Runs the evaluation command on one model and one seed and returns the report it prints. The rows land
     under `evals/<name>/seed-<seed>`."""
