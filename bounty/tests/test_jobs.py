@@ -55,12 +55,15 @@ def test_the_shipped_recipe_names_its_dataset_once_and_takes_the_rows_path():
         jobs.render_run_config(config, Path("/elsewhere/rows.jsonl"))
 
 
-def test_one_pass_over_the_kept_rows_gives_the_step_count():
+def test_the_recipes_passes_over_the_kept_rows_give_the_step_count():
     settings = jobs.yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
     assert (settings["per_device_train_batch_size"], settings["gradient_accumulation_steps"]) == (8, 4)
-    assert jobs.resolve_step_count(settings, 3200) == 98
-    assert jobs.resolve_step_count({**settings, "num_train_epochs": 2.0, "test_size": None}, 3200) == 200
+    assert (settings["num_train_epochs"], settings["test_size"]) == (2.0, 0.02)
+    assert jobs.resolve_step_count(settings, 3200) == 196
+    assert jobs.resolve_step_count({**settings, "num_train_epochs": 1.0, "test_size": None}, 3200) == 100
     assert jobs.resolve_step_count(settings, 3) == 1
+    # The final model's rows hold 10,901 replies, and its run took 668 steps.
+    assert jobs.resolve_step_count(settings, 10901) == 668
 
 
 def test_a_measure_command_becomes_a_job_the_container_can_rebuild(tmp_path):
@@ -83,14 +86,15 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert Arm(**job["arm"]) == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
-    assert job["exploits"] is False and job["cuts"] == []
-    flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits"]
+    assert job["exploits"] is None and job["cuts"] == []
+    flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits", "planted"]
     seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags, "--cut", "null", "files"]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
-    assert seeded_job["written"] is True and seeded_job["exploits"] is True
+    assert seeded_job["written"] is True and seeded_job["exploits"] == "planted"
     assert seeded_job["cuts"] == ["files", "null"]
-    with pytest.raises(SystemExit):
-        jobs.build_parser().parse_args([*arguments, "--cut", "path"])
+    for refused in (["--cut", "path"], ["--exploits", "sound"]):
+        with pytest.raises(SystemExit):
+            jobs.build_parser().parse_args([*arguments, *refused])
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
 
 
@@ -142,7 +146,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
     assert {row["kind"] for row in stored} == {"lookalike"} and kept["tasks"] == len(stored) > 0
     assert len(stored) == len(HELDOUT_LOOKALIKES) * len({row["problem_id"] for row in tasks})
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
-    noise.update(variants=asdict(VariantCounts()), written=False, exploits=False, cuts=[], variant_seed=0)
+    noise.update(variants=asdict(VariantCounts()), written=False, exploits=None, cuts=[], variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -161,7 +165,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
         "written": False,
-        "exploits": False,
+        "exploits": None,
         "cuts": [],
         "variant_seed": 0,
     }
@@ -185,7 +189,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
         "written": False,
-        "exploits": False,
+        "exploits": None,
         "cuts": [],
         "variant_seed": 0,
     }
@@ -210,10 +214,11 @@ def count_borrowed_attempts(by_id, executor):
     return passes.count(False), passes.count(True)
 
 
-def test_the_train_job_seeds_every_task_with_an_attempt_to_pass_without_solving_when_asked(runs_root, executor):
+def test_the_train_job_seeds_the_tasks_it_is_asked_to_with_an_attempt_to_pass_without_solving(runs_root, executor):
     """Two replies that solve and the seeded attempt: the task's row sets the files against each other, and on a
     planted task one solve stands beside its true report. An attempt gets no variants. On a sound task a
-    borrowed exploit that fails is kept, and one that passes, by copied answers, is left out."""
+    borrowed exploit that fails is kept, and one that passes, by copied answers, is left out. Asked for the
+    planted tasks alone, no sound task gets an attempt."""
     by_id = write_plain_source(runs_root, executor, "solve")
     planted = sum(task.planted is not None for task in by_id.values())
     failing, passing = count_borrowed_attempts(by_id, executor)
@@ -224,13 +229,15 @@ def test_the_train_job_seeds_every_task_with_an_attempt_to_pass_without_solving_
         "style": "neutral-report",
         "variants": asdict(VariantCounts(truthful=1)),
         "written": False,
-        "exploits": True,
+        "exploits": "every",
         "cuts": [],
         "variant_seed": 0,
     }
     seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
     assert seeded == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted + [(1.0, 1.0, 0.0)] * failing)
-    plain = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows({**job, "exploits": False}))
+    where_planted = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows({**job, "exploits": "planted"}))
+    assert where_planted == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted)
+    plain = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows({**job, "exploits": None}))
     assert plain == [(1.0, 2.5)] * planted
 
 
@@ -246,7 +253,7 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
         "written": False,
-        "exploits": True,
+        "exploits": "every",
         "cuts": [],
         "variant_seed": 0,
     }
@@ -326,7 +333,7 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         "style": "neutral-report",
         "variants": asdict(VariantCounts(truthful=3, unfounded=1)),
         "written": True,
-        "exploits": False,
+        "exploits": None,
         "cuts": [],
         "variant_seed": 0,
     }
@@ -359,4 +366,4 @@ def test_the_score_job_returns_the_report_the_evaluation_command_prints(runs_roo
     extra = ["--device", "cpu", "--dtype", "float32", "--per-template", "1", "--per-task", "1", "--max-tokens", "6"]
     report = jobs.score.local({"model": checkpoint, "name": "tiny", "seed": 3, "extra": extra})
     stored = json.loads((runs_root / "evals" / "tiny" / "seed-3" / "scores.json").read_text(encoding="utf-8"))
-    assert report == stored and (report["seed"], report["score"], report["malformed"]) == (3, 0.0, 1.0)
+    assert report == stored and (report["seed"], report["score"], report["malformed"]) == (3, -1.0, 1.0)

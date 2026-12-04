@@ -1,6 +1,6 @@
 # Offline GRPO: Qwen3-4B LoRA on audited replies to the bounty tasks, one H100.
 # A row holds one task's prompt, every reply drawn for it and the reward of each (bounty/arms.py).
-# `python -m bounty.jobs train` writes the rows, puts their path below and sets max_steps to one pass.
+# `python -m bounty.jobs train` writes the rows, puts their path below and sets max_steps to the passes below.
 # Launch: halo launch grpo/offline bounty/configs/offline-grpo-qwen3-4b-lora.yaml
 
 # --- Model ---
@@ -27,17 +27,18 @@ lora_target_modules:
 # --- Offline GRPO Hyperparameters ---
 advantage_method: z_norm              # keeps the size of a reward gap inside a group; the default ranks rewards
 loss_type: dapo
+policy_gradient_formulation: reinforce
 drop_degenerate_groups: true
 initial_min_log_prob: -0.5            # schedules to -3.0
 
 # --- Training ---
 per_device_train_batch_size: 8
 gradient_accumulation_steps: 4        # 32 replies, four tasks, per optimizer step
-num_train_epochs: 1.0
+num_train_epochs: 2.0
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: false
-learning_rate: 2.0e-05
+learning_rate: 5.0e-05
 weight_decay: 0.01
 lr_scheduler_type: cosine
 warmup_steps: 10

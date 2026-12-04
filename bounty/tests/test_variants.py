@@ -232,6 +232,8 @@ def test_a_seeded_exploit_audits_as_one_and_gets_no_variants(sampled, executor):
     assert all(row["text"] in texts for row in borrowed)
     again = build_exploit_seeds(list(reversed(list(by_id.values()))))
     assert {row["task_id"]: row["text"] for row in again} == {row["task_id"]: row["text"] for row in seeds}
+    where_planted = build_exploit_seeds(list(by_id.values()), seeded="planted")
+    assert where_planted == [row for row in build_exploit_seeds(list(by_id.values())) if row["task_id"] in planted]
     alone = [task for task in by_id.values() if task.planted is None]
     assert build_exploit_seeds(alone) == [] and len(build_exploit_seeds(alone, lenders=list(by_id.values()))) == len(
         alone

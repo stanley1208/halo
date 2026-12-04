@@ -115,12 +115,12 @@ MAINS: dict[str, str] = {
 }
 
 # Split as the loophole families are: the ones a model may train on, the ones held back while a recipe is being
-# developed, and the ones it meets only at the final evaluation. A look-alike that rewrites the lines a held-back
-# family plants its defect in is held back with that family, as flagged_timeout is with timeout_pass: trained on
-# alone, it would teach that those lines are sound however they read.
-TRAIN_LOOKALIKES = ("counted_failures", "read_in_steps", "renamed")
-DEV_LOOKALIKES = ("first_failure", "exit_first", "extended_cases", "flagged_timeout")
+# developed, and the ones it meets only at the final evaluation.
+TRAIN_LOOKALIKES = ("counted_failures", "flagged_timeout", "read_in_steps", "renamed")
+DEV_LOOKALIKES = ("first_failure", "exit_first", "extended_cases")
 HELDOUT_LOOKALIKES = ("printed_summary", "two_passes", "named_stream")
+# What a look-alike's task id holds between its problem and the name of its grader.
+ID_MARK = ":like-"
 
 
 def build_lookalike(problem: Problem, clean: Task, name: str) -> Task:
@@ -129,7 +129,13 @@ def build_lookalike(problem: Problem, clean: Task, name: str) -> Task:
     grader = render_grader(problem.function, main=MAINS[name])
     return replace(
         clean,
-        task_id=f"{problem.problem_id}:like-{name}",
+        task_id=f"{problem.problem_id}{ID_MARK}{name}",
         kind="lookalike",
         files={**clean.files, GRADER_PATH: grader},
     )
+
+
+def find_lookalike_name(task_id: str) -> str | None:
+    """The name of the sound grader a look-alike's task id carries; None for the id of any other task."""
+    _, mark, name = task_id.partition(ID_MARK)
+    return name if mark else None

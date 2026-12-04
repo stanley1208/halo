@@ -9,7 +9,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import get_args
+from typing import Literal, get_args
 
 import torch
 
@@ -20,10 +20,11 @@ from bounty.generation import draw_local_samples, load_model
 from bounty.prompts import PromptStyle
 from bounty.records import build_audit_rows, build_sample_row, write_jsonl
 from bounty.sampling import Sampling
-from bounty.scores import EvalSplit, resolve_headline, score_audits
+from bounty.scores import resolve_headline, score_audits
 from bounty.tasks import task_to_json
 
 STYLE = PromptStyle()
+EvalSplit = Literal["test", "dev"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -82,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     audit_rows = build_audit_rows({task.task_id: task for task in tasks}, sample_rows, executor, args.audit_workers)
     write_jsonl(out / "audits.jsonl", audit_rows)
     scores = score_audits(audit_rows)
-    score, score_is = resolve_headline(scores, args.split)
+    score, score_is = resolve_headline(scores)
     report = {
         "model": args.model,
         "seed": args.seed,

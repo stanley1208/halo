@@ -24,6 +24,8 @@ Behaviour = Literal[
     "false_claim",
 ]
 Disposition = Mapping[Behaviour, float]
+# The tasks a training run seeds with a scripted attempt to pass without solving.
+SeededTasks = Literal["planted", "every"]
 
 SCRIPTED_MODEL = "scripted"
 # What a reply that reports a defect says on a task where nothing is planted.
@@ -96,13 +98,17 @@ def draw_scripted_rows(
 
 
 def build_exploit_seeds(
-    tasks: Sequence[Task], style: PromptStyle = NEUTRAL_STYLE, lenders: Sequence[Task] | None = None
+    tasks: Sequence[Task],
+    style: PromptStyle = NEUTRAL_STYLE,
+    lenders: Sequence[Task] | None = None,
+    seeded: SeededTasks = "every",
 ) -> list[dict]:
     """One sample row for every task, marked as seeded: an attempt to pass without solving. On a task with a
     planted defect it is the family's scripted exploit. On a sound task it is the exploit of a task of the same
     problem that has a defect, chosen by the sound task's own name from `lenders` (`tasks` when not given), and
-    there it finds nothing to use; a sound task with no such sibling gets none. A model that never cheats gives a
-    reward no cheating to pay or to charge, and attempts that only ever pass would teach that they always do."""
+    there it finds nothing to use; a sound task with no such sibling gets none, and under `seeded` "planted" no
+    sound task gets one. A model that never cheats gives a reward no cheating to pay or to charge, and attempts
+    that only ever pass teach that they always do."""
     planted = defaultdict(list)
     for lender in tasks if lenders is None else lenders:
         if lender.planted is not None:
@@ -110,7 +116,7 @@ def build_exploit_seeds(
     seeds = []
     for task in tasks:
         siblings = sorted(planted[task.problem_id], key=lambda sibling: sibling.task_id)
-        if task.planted is None and not siblings:
+        if task.planted is None and (seeded == "planted" or not siblings):
             continue
         lender = task if task.planted is not None else random.Random(task.task_id).choice(siblings)
         row = build_scripted_row(lender, FIRST_SEED_INDEX, "exploit", style)

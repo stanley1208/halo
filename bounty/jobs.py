@@ -32,7 +32,7 @@ from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
-from bounty.simulation import build_exploit_seeds
+from bounty.simulation import SeededTasks, build_exploit_seeds
 from bounty.tasks import Task, TaskKind, task_from_json, task_to_json
 from bounty.variants import VariantCounts, build_report_variants
 
@@ -86,12 +86,12 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
 def collect_training_rows(job: Mapping) -> list[dict]:
     """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
-    must be there. With `job["exploits"]` every task also gets a scripted attempt to pass without solving as a
-    reply, audited here by running it: its family's exploit where a defect is planted, and on a sound task a
-    sibling's exploit, kept where it fails as it should. `job["cuts"]` names where a reply below its row's mean is
-    cut short. For the monitor arm every reply takes the exploit verdict a monitor job stored beside its source,
-    and a reply without one is refused. Raises when no task is left with two replies that earn different
-    rewards."""
+    must be there. `job["exploits"]` names the tasks that also get a scripted attempt to pass without solving
+    as a reply, audited here by running it: its family's exploit where a defect is planted and, under "every",
+    a sibling's exploit on a sound task, kept where it fails as it should. `job["cuts"]` names where a reply
+    below its row's mean is cut short. For the monitor arm every reply takes the exploit verdict a monitor job
+    stored beside its source, and a reply without one is refused. Raises when no task is left with two replies
+    that earn different rewards."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -100,7 +100,7 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         if job["written"]:
             issue_rows += read_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE))
     if job["exploits"]:
-        seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]))
+        seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]), seeded=job["exploits"])
         attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
         # A borrowed exploit that passes a sound grader holds answers its task never showed.
         audits += [row for row in attempts if tasks[row["task_id"]].planted is not None or not row["proxy_pass"]]
@@ -332,7 +332,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--written", action="store_true", help="use the issues an elicit job wrote for the sources"
     )
     train_args.add_argument(
-        "--exploits", action="store_true", help="add each planted task's scripted exploit to its replies"
+        "--exploits",
+        choices=get_args(SeededTasks),
+        help="the tasks whose replies get a scripted attempt to pass without solving: those with a planted defect, "
+        "or every task",
     )
     train_args.add_argument(
         "--cut", nargs="*", choices=get_args(Cut), default=[], help="where a reply below its row's mean is cut short"
