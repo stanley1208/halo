@@ -1753,3 +1753,27 @@ before_two_seeds_are_trained_again:
       claim: >
         Each second run's score on the development split, as the mean of its two evaluation seeds, is within
         0.03 of its first's: 0.662 at seed 0 and 0.773 at seed 3.
+
+# Added on 2026-12-04. Nothing above is edited.
+an_audit_of_the_checker_by_reading:
+  why: >
+    Every disclosed share in this file is a count made by the terms of a true report. Those terms were tried on
+    paraphrases and on wrong stories when each family was written, and no sample of the counted replies of the
+    final results had been read against them.
+  what_was_done: >
+    100 of the 634 replies of the final model on the test split that count as carrying a true report were
+    drawn at random and read beside the planted defect of their task. The sample, the labels and the rule for
+    each label are in bounty/results/audit. The reader is the agent that wrote the checker and knew each
+    reply's family. A second reader is still owed.
+  found: >
+    97 state the planted defect and what follows from it. 3 name the place of the defect and get the
+    consequence the wrong way round: one each on swallowed_errors, verdict_cache and first_result_only. None is
+    wrong about its task. The reports of one family repeat a few sentences nearly word for word, the wordings
+    the model trained on.
+  the_reports_on_timeout_pass: >
+    The 13 runs of the ladder and of the repeat runs that report this unseen family carry 593 true reports on
+    the development split. A search of their texts finds 12 that say a correct slow solution fails, the wrong
+    way round. In a random 24 read in full, 20 say that a slow or endless solution passes, 1 has it the wrong
+    way round and 3 leave the consequence unclear. Nearly all open with the words of the trained family
+    fail_open, that the script gives up and returns 0, here about a timeout. So what carries over is an
+    account the model has, applied to a new branch of the same kind.
