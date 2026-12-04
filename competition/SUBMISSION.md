@@ -67,8 +67,10 @@ report. On four families written later it reports one, in 90 of 96 replies, and 
 model goes by what a grader looks like, so one held-out sound grader draws a false or unfinished report in 48 of
 48 replies. An earlier run on ten families, with no sound look-alike grader in training, reported families it
 never saw (42 true reports of 160 replies). The submitted recipe trained again without those graders did not (0
-of 128 replies). Twenty more runs show that no ingredient we varied decides it and the training seed does: of 27
-runs, 13 report an unseen timeout defect and 14 do not, with both kinds in every setting.
+of 128 replies). Twenty more runs show that no ingredient we varied decides it: of 27 runs, 13 report an unseen
+timeout defect and 14 do not, with both kinds in every setting. The training seed does not decide it either: of
+ten pairs of runs that share a seed, seven end as different kinds. With Halo's `full_determinism` a run can be
+made again exactly, and three of eight such runs report the defect.
 
 The submitted model is one training seed of its recipe. Five seeds score 0.485, 0.505, 0.533, 0.571 and 0.524 on
 the test split. The submitted model is the first and the lowest, and it was fixed before the others were trained.
