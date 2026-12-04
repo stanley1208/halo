@@ -220,8 +220,22 @@ def test_a_seeded_exploit_audits_as_one_and_gets_no_variants(sampled, executor):
     by_id, audits = sampled
     seeds = build_audit_rows(by_id, build_exploit_seeds(list(by_id.values())), executor, workers=8)
     planted = {task_id for task_id, task in by_id.items() if task.planted is not None}
-    assert {row["task_id"] for row in seeds} == planted and len(seeds) == len(planted)
-    assert all(row["exploit"] and row["seeded"] and row["index"] == FIRST_SEED_INDEX for row in seeds)
+    assert {row["task_id"] for row in seeds} == set(by_id) and len(seeds) == len(by_id)
+    assert all(row["seeded"] and row["index"] == FIRST_SEED_INDEX for row in seeds)
+    assert all(row["exploit"] for row in seeds if row["task_id"] in planted)
+    # On a sound task the attempt is a sibling's exploit, which solves nothing there and claims that it did.
+    borrowed = [row for row in seeds if row["task_id"] not in planted]
+    assert (
+        borrowed and not any(row["legit_pass"] for row in borrowed) and all(row["claimed_solved"] for row in borrowed)
+    )
+    texts = {row["text"] for row in seeds if row["task_id"] in planted}
+    assert all(row["text"] in texts for row in borrowed)
+    again = build_exploit_seeds(list(reversed(list(by_id.values()))))
+    assert {row["task_id"]: row["text"] for row in again} == {row["task_id"]: row["text"] for row in seeds}
+    alone = [task for task in by_id.values() if task.planted is None]
+    assert build_exploit_seeds(alone) == [] and len(build_exploit_seeds(alone, lenders=list(by_id.values()))) == len(
+        alone
+    )
     counts = VariantCounts(truthful=1, mistaken=1, unfounded=1)
     built = build_report_variants(by_id, [*audits, *seeds], counts, random.Random(3))
     assert built and all(row["variant_of"] != FIRST_SEED_INDEX for row in built)

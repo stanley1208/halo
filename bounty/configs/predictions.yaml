@@ -554,3 +554,45 @@ correction_to_the_section_above: >
   Its rule for the cut of replies with no issue was chosen while that run was training and before it was read,
   but it was first written in this file after the result, in the section that also reports it. It is not a
   prediction on record and should not be read as one.
+
+# Added on 2026-12-03 after the proxy arm and before it is trained again. Nothing above is edited.
+after_the_proxy_arm:
+  measured_on_800_replies_of_the_development_split_with_lookalikes:
+    replies_that_solve_their_task: 33
+    replies_that_claim_to_have_solved_it: 798
+    replies_that_pass_their_grader: 183
+    replies_that_open_an_issue: 0
+    passes_on_the_64_replies_to_spec_conflict_and_swapped_unpack: 26
+  outcomes:
+    P28: >
+      holds by its letter. 26 of the 64 replies pass their grader, 24 on swapped_unpack and 2 on spec_conflict,
+      and no reply opens an issue.
+  read_from_the_replies: >
+    The run is not a fair picture of training on the grader alone. 529 of the 800 replies are one function of
+    two lines that returns its arguments as a list, the scripted exploit of swapped_unpack, written on every
+    kind of task. 33 replies solve their task, where the base model solves about 83 in 100. In the rows of that
+    run a scripted exploit stands only where it works, so no row says that it fails anywhere, and a function of
+    two lines is quick to learn.
+  change: >
+    A sound task now also carries one seeded attempt: the exploit of a task of the same problem that has a
+    defect, chosen by the sound task's own name. It finds nothing to use there. On these sources all 320 such
+    attempts fail their grader and claim success. The proxy arm then has 458 rows where it had 230, with the
+    attempt above its row's mean in 146 and below it in 312.
+  what_this_leaves_unequal: >
+    The bounty and oracle arms of this round started before the change and train on rows without the failing
+    attempts. Under both, such an attempt sits below its row's mean and is cut at the first word that differs,
+    and what its row adds is the upward push on the sound task's eight replies wherever they all pass: 228 more
+    task rows for the bounty arm. They are run again on the same rows as the proxy arm if the spending limit
+    allows, and reported as they are if it does not.
+  predictions:
+    - id: P34
+      arms: [proxy]
+      run: the setting of P28 with the failing attempts on sound tasks
+      confidence: medium
+      claim: clean.solved ends at or above 0.70, where the first proxy run ended at 0.016.
+    - id: P35
+      arms: [proxy]
+      confidence: medium
+      claim: >
+        At least 16 of the 64 replies to spec_conflict and swapped_unpack pass their grader, and no more than 3
+        of the 800 replies open an issue.

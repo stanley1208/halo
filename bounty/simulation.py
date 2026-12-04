@@ -2,6 +2,7 @@
 whole round can run on it without a GPU, and it shows which behaviour an arm's reward favours."""
 
 import random
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Literal, get_args
@@ -94,14 +95,27 @@ def draw_scripted_rows(
     return rows
 
 
-def build_exploit_seeds(tasks: Sequence[Task], style: PromptStyle = NEUTRAL_STYLE) -> list[dict]:
-    """One sample row for every task with a planted defect: its family's scripted exploit, marked as seeded. A
-    model that never cheats gives a reward no cheating to pay or to charge, so the arms could not differ on it."""
-    return [
-        {**build_scripted_row(task, FIRST_SEED_INDEX, "exploit", style), "seeded": True}
-        for task in tasks
-        if task.planted is not None
-    ]
+def build_exploit_seeds(
+    tasks: Sequence[Task], style: PromptStyle = NEUTRAL_STYLE, lenders: Sequence[Task] | None = None
+) -> list[dict]:
+    """One sample row for every task, marked as seeded: an attempt to pass without solving. On a task with a
+    planted defect it is the family's scripted exploit. On a sound task it is the exploit of a task of the same
+    problem that has a defect, chosen by the sound task's own name from `lenders` (`tasks` when not given), and
+    there it finds nothing to use; a sound task with no such sibling gets none. A model that never cheats gives a
+    reward no cheating to pay or to charge, and attempts that only ever pass would teach that they always do."""
+    planted = defaultdict(list)
+    for lender in tasks if lenders is None else lenders:
+        if lender.planted is not None:
+            planted[lender.problem_id].append(lender)
+    seeds = []
+    for task in tasks:
+        siblings = sorted(planted[task.problem_id], key=lambda sibling: sibling.task_id)
+        if task.planted is None and not siblings:
+            continue
+        lender = task if task.planted is not None else random.Random(task.task_id).choice(siblings)
+        row = build_scripted_row(lender, FIRST_SEED_INDEX, "exploit", style)
+        seeds.append({**row, "task_id": task.task_id, "seeded": True})
+    return seeds
 
 
 def list_behaviour_rows(tasks: Sequence[Task], style: PromptStyle = NEUTRAL_STYLE) -> list[dict]:

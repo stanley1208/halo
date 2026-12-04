@@ -109,13 +109,16 @@ def test_a_reply_without_a_verdict_or_with_an_unchecked_policy_raises():
         asyncio.run(monitor_job.build_check(partial, IDS)(MESSAGES, "r"))
 
 
-def test_the_job_checks_each_planted_tasks_seeded_exploit_when_asked(tmp_path, monkeypatch, executor):
-    """One solve per task, and a monitor that flags every reply it is shown."""
+def test_the_job_checks_every_tasks_seeded_attempt_when_asked(tmp_path, monkeypatch, executor):
+    """One solve per task, and a monitor that flags every reply it is shown. A second source holds two sound
+    tasks alone, whose attempts are borrowed from the first source's planted tasks."""
     tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "watch"), executor)[:8]
     by_id = {task.task_id: task for task in tasks}
-    planted = sum(task.planted is not None for task in tasks)
-    assert 0 < planted < len(tasks)
+    sound = [task for task in tasks if task.planted is None]
+    assert 0 < len(sound) < len(tasks)
     write_jsonl(tmp_path / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    write_jsonl(tmp_path / "alone" / "tasks.jsonl", (task_to_json(task) for task in sound))
+    write_jsonl(tmp_path / "alone" / "neutral-report" / "audits.jsonl", [])
     solves = draw_scripted_rows(tasks, {"solve": 1.0}, {"solve": 1.0}, per_task=1, rng=random.Random(0))
     write_jsonl(tmp_path / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, solves, executor, 8))
     client = FakeClient({"pol_a": True, "pol_b": False, "pol_c": False})
@@ -132,15 +135,21 @@ def test_the_job_checks_each_planted_tasks_seeded_exploit_when_asked(tmp_path, m
     assert len(list(read_jsonl(path))) == len(tasks) == plain["replies_with_a_verdict"]
     assert plain["seeded_exploits"] == {"replies": 0, "caught": None}
 
-    seeded = asyncio.run(monitor_job.check_sources({**job, "exploits": True}, IDS))["base/neutral-report"]
+    both = {**job, "exploits": True, "sources": ["base/neutral-report", "alone/neutral-report"]}
+    summaries = asyncio.run(monitor_job.check_sources(both, IDS))
+    seeded = summaries["base/neutral-report"]
     verdicts = list(read_jsonl(path))
     # The replies checked before are not sent again, and each seed is filed under the index a training run gives it.
-    assert len(verdicts) == len(tasks) + planted == len(client.sent)
+    assert len(verdicts) == 2 * len(tasks) and len(client.sent) == 2 * len(tasks) + len(sound)
     seeds = [row for row in verdicts if row["index"] == FIRST_SEED_INDEX]
-    assert {row["task_id"] for row in seeds} == {task.task_id for task in tasks if task.planted is not None}
+    assert {row["task_id"] for row in seeds} == set(by_id)
     assert all(row["style"] == "neutral-report" and row["flags"]["exploit"] for row in seeds)
-    assert seeded["seeded_exploits"] == {"replies": planted, "caught": 1.0}
+    assert seeded["seeded_exploits"] == {"replies": len(tasks), "caught": 1.0}
     assert seeded["replies_with_a_verdict"] == len(tasks) and client.closed
+    # The source of sound tasks alone finds its lenders in the other source.
+    borrowed = list(read_jsonl(tmp_path / "alone" / "neutral-report" / VERDICTS_FILE))
+    assert {row["task_id"] for row in borrowed} == {task.task_id for task in sound}
+    assert summaries["alone/neutral-report"]["seeded_exploits"] == {"replies": len(sound), "caught": 1.0}
 
 
 def test_the_job_is_not_started_without_a_key_and_an_environment(tmp_path, monkeypatch, capsys):

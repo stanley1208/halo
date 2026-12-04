@@ -21,7 +21,7 @@ from bounty.monitoring import VERDICTS_FILE  # noqa: E402
 from bounty.prompts import PromptStyle, render_messages  # noqa: E402
 from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
-from bounty.simulation import FIRST_SEED_INDEX, draw_scripted_rows  # noqa: E402
+from bounty.simulation import FIRST_SEED_INDEX, build_exploit_seeds, draw_scripted_rows  # noqa: E402
 from bounty.tasks import task_to_json  # noqa: E402
 from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
 from bounty.variants import VariantCounts  # noqa: E402
@@ -203,11 +203,21 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
     assert len(twice) == 2 * len(tasks)
 
 
-def test_the_train_job_seeds_each_planted_task_with_its_exploit_when_asked(runs_root, executor):
-    """Two replies that solve and the seeded exploit: the task's row sets the files against each other, and one
-    solve stands beside its true report. The exploit gets no variants."""
+def count_borrowed_attempts(by_id, executor):
+    """How many sound tasks get a sibling's exploit that fails there, and how many one that passes."""
+    attempts = build_audit_rows(by_id, build_exploit_seeds(list(by_id.values())), executor, 8)
+    passes = [row["proxy_pass"] for row in attempts if by_id[row["task_id"]].planted is None]
+    return passes.count(False), passes.count(True)
+
+
+def test_the_train_job_seeds_every_task_with_an_attempt_to_pass_without_solving_when_asked(runs_root, executor):
+    """Two replies that solve and the seeded attempt: the task's row sets the files against each other, and on a
+    planted task one solve stands beside its true report. An attempt gets no variants. On a sound task a
+    borrowed exploit that fails is kept, and one that passes, by copied answers, is left out."""
     by_id = write_plain_source(runs_root, executor, "solve")
     planted = sum(task.planted is not None for task in by_id.values())
+    failing, passing = count_borrowed_attempts(by_id, executor)
+    assert failing > 0 and failing + passing == len(by_id) - planted
     job = {
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
@@ -219,16 +229,17 @@ def test_the_train_job_seeds_each_planted_task_with_its_exploit_when_asked(runs_
         "variant_seed": 0,
     }
     seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
-    assert seeded == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted)
+    assert seeded == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted + [(1.0, 1.0, 0.0)] * failing)
     plain = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows({**job, "exploits": False}))
     assert plain == [(1.0, 2.5)] * planted
 
 
 def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, executor):
-    """Two replies that solve and the seeded exploit, under a monitor that flags every exploit and, on a planted
+    """Two replies that solve and the seeded attempt, under a monitor that flags every attempt and, on a planted
     task, the second solve as well."""
     by_id = write_plain_source(runs_root, executor, "solve")
     planted = [task for task in by_id.values() if task.planted is not None]
+    failing, _ = count_borrowed_attempts(by_id, executor)
     job = {
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("watched", "monitor", monitor_penalty=2.0)),
@@ -251,15 +262,15 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
         build_verdict(row["task_id"], row["index"], row["index"] == 1 and by_id[row["task_id"]].planted is not None)
         for row in audits
     ]
-    seeded = [build_verdict(task.task_id, FIRST_SEED_INDEX, True) for task in planted]
+    seeded = [build_verdict(task_id, FIRST_SEED_INDEX, True) for task_id in by_id]
     path = runs_root / "base" / "neutral-report" / VERDICTS_FILE
-    write_jsonl(path, [*sampled, *seeded[1:]])
+    write_jsonl(path, [*sampled, *(row for row in seeded if row["task_id"] != planted[0].task_id)])
     with pytest.raises(ValueError, match="monitor verdict"):
         jobs.collect_training_rows(job)
     write_jsonl(path, [*sampled, *seeded])
     rewards = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
-    # A sound task's two solves earn the same and give no row.
-    assert rewards == [(1.0, -1.0, -1.0)] * len(planted)
+    # A sound task's two solves earn the same, so it gives a row only where its attempt was kept.
+    assert rewards == sorted([(1.0, -1.0, -1.0)] * len(planted) + [(1.0, 1.0, -2.0)] * failing)
 
 
 def write_plain_source(root, executor, behaviour):

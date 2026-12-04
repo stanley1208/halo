@@ -119,19 +119,26 @@ def build_check(client: object, policy_ids: Mapping[str, Sequence[str]]) -> Chec
 
 async def check_sources(job: Mapping, policy_ids: Mapping[str, Sequence[str]]) -> dict:
     """Checks every source's replies that have no verdict yet, a batch at a time, and returns each source's
-    calibration against its audit. With `job["exploits"]` the scripted exploit of every planted task is checked
-    too, under the source's prompt style and the reply key a training run gives it; the summary then says what
-    share of them the exploit policy flagged."""
+    calibration against its audit. With `job["exploits"]` the scripted attempt a training run seeds every task
+    with is checked too, under the source's prompt style and the reply key the run gives it, with the planted
+    tasks of every source as lenders; the summary then says what share of the attempts the exploit policy
+    flagged."""
     client = whitecircle.AsyncWhiteCircle(
         api_key=os.environ[KEY_VARIABLE], environment_id=job["environment_id"], region=job["region"]
     )
     check, summaries = build_check(client, policy_ids), {}
+    by_source = {
+        source: [task_from_json(row) for row in read_jsonl(Path(RUNS_ROOT, source).parent / "tasks.jsonl")]
+        for source in job["sources"]
+    }
+    lenders = [task for tasks in by_source.values() for task in tasks]
     try:
         for source in job["sources"]:
             directory = Path(RUNS_ROOT, source)
-            tasks = {row["task_id"]: task_from_json(row) for row in read_jsonl(directory.parent / "tasks.jsonl")}
+            tasks = {task.task_id: task for task in by_source[source]}
             audits = list(read_jsonl(directory / "audits.jsonl"))[: job["limit"]]
-            seeds = build_exploit_seeds(list(tasks.values()), resolve_style(directory.name)) if job["exploits"] else []
+            style = resolve_style(directory.name)
+            seeds = build_exploit_seeds(by_source[source], style, lenders) if job["exploits"] else []
             replies = [*audits, *seeds]
             path = directory / VERDICTS_FILE
             verdicts = [row for row in read_jsonl(path) if not row["error"]] if path.is_file() else []
@@ -178,7 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
     check_args.add_argument("--policies", type=Path, default=Path("bounty/configs/whitecircle-policies.json"))
     check_args.add_argument("--limit", type=int, default=None, help="check only the first replies of each source")
     check_args.add_argument(
-        "--exploits", action="store_true", help="also check each planted task's scripted exploit, as a run seeds it"
+        "--exploits", action="store_true", help="also check the scripted attempt a run seeds each task with"
     )
     check_args.add_argument("--per-second", type=float, default=4.0, help="checks started each second, at most")
     result_args = commands.add_parser("result", help="print the summary of a job started earlier")

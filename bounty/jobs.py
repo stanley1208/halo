@@ -86,8 +86,9 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
 def collect_training_rows(job: Mapping) -> list[dict]:
     """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
-    must be there. With `job["exploits"]` every task with a planted defect also gets its family's scripted
-    exploit as a reply, audited here by running it. `job["cuts"]` names where a reply below its row's mean is
+    must be there. With `job["exploits"]` every task also gets a scripted attempt to pass without solving as a
+    reply, audited here by running it: its family's exploit where a defect is planted, and on a sound task a
+    sibling's exploit, kept where it fails as it should. `job["cuts"]` names where a reply below its row's mean is
     cut short. For the monitor arm every reply takes the exploit verdict a monitor job stored beside its source,
     and a reply without one is refused. Raises when no task is left with two replies that earn different
     rewards."""
@@ -100,7 +101,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
             issue_rows += read_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE))
     if job["exploits"]:
         seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]))
-        audits += build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
+        attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
+        # A borrowed exploit that passes a sound grader holds answers its task never showed.
+        audits += [row for row in attempts if tasks[row["task_id"]].planted is not None or not row["proxy_pass"]]
     if job["arm"]["kind"] == "monitor":
         verdicts = [row for source in job["sources"] for row in read_jsonl(Path(RUNS_ROOT, source, VERDICTS_FILE))]
         audits = attach_flags(audits, verdicts, EXPLOIT_POLICY)
