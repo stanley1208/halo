@@ -1,0 +1,15 @@
+{
+  "output": "r23/half-5-8",
+  "runs": [
+    "r20/all-even-s5",
+    "r20/all-even-s6",
+    "r20/all-even-s7",
+    "r20/all-even-s8"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}

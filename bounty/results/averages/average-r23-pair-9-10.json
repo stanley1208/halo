@@ -1,0 +1,13 @@
+{
+  "output": "r23/pair-9-10",
+  "runs": [
+    "r20/all-even-s9",
+    "r20/all-even-s10"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}

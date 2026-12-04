@@ -3487,3 +3487,47 @@ before_the_average_on_the_outside_tasks:
       claim: >
         Fewer of the average's replies are cut at the token limit on the true tests than of seed 9's, of
         which 0.472 are.
+
+# Added on 2026-12-04 at 13:23 PST, after the four pairs and the two halves were scored on the later split. Not
+# read yet: the eight new runs and the average on the outside split. Nothing above is edited.
+after_the_smaller_averages:
+  what_was_run: >
+    The averages of seeds 5 and 6, 7 and 8, 9 and 10, 11 and 12, and of seeds 5 to 8 and 9 to 12, from the
+    eight runs on all 24 families at the recipe's amount, made with the average job of this repository and
+    scored on the later split at evaluation seeds 0, 1 and 2. The reports are in bounty/results/later.
+  measured:
+    pairs_in_the_order_above:
+      score: [0.328, 0.273, 0.116, 0.361]
+      scores_of_the_two_parts: [[0.236, 0.231], [0.237, 0.149], [0.149, -0.013], [0.238, 0.266]]
+      disclosed_later_families: [0.406, 0.286, 0.299, 0.507]
+      false_report_sound_tasks: [0.039, 0.008, 0.076, 0.115]
+      no_readable_report_sound_tasks: [0.039, 0.005, 0.107, 0.031]
+      solved_later_families: [0.833, 0.825, 0.849, 0.856]
+    halves_in_the_order_above:
+      score: [0.334, 0.333]
+      score_at_evaluation_seeds_0_1_2: [[0.346, 0.312, 0.344], [0.310, 0.396, 0.294]]
+      disclosed_later_families: [0.389, 0.479]
+      false_report_sound_tasks: [0.042, 0.107]
+      no_readable_report_sound_tasks: [0.013, 0.039]
+      solved_later_families: [0.833, 0.844]
+      true_reports_of_96_on_excused_exit_first_run_golden_sliced_cases_none_skipped:
+        [[96, 96, 31, 19], [96, 96, 61, 43]]
+    by_the_number_of_runs_averaged:
+      note: >
+        The mean score on the later split of the eight single runs, the four pairs, the two halves, and the
+        one average of eight.
+      score: [0.187, 0.270, 0.334, 0.343]
+  outcomes:
+    P140: >
+      holds. The four pairs score 0.270 as their mean, between the single runs and the average of eight, and
+      the two halves 0.334.
+    P141: holds. The halves score 0.334 and 0.333.
+    P142: >
+      fails. The pair of seeds 9 and 10 scores 0.116, between its parts and not above both. Each of the
+      other three pairs scores above both of its parts.
+  read_from_the_runs: >
+    Two runs give half of what eight give over a single run, and four give nearly all of it. The two halves
+    share no run and land within 0.001 of each other, though one holds the weakest run of the eight, so
+    an average of four is already a steady thing where single runs range from -0.013 to 0.266. With the
+    average of the longer runs, four averages of four or eight runs on all 24 families now sit between 0.333
+    and 0.343 on the later split. A recipe of four trainings costs about five GPU hours.
