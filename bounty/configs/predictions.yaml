@@ -1730,3 +1730,26 @@ after_the_ladder:
     Ten predictions were written for these runs and one holds. Each account was read off two runs a setting and
     fell when a setting reached five. From here no difference between two recipes is stated on fewer than five
     training seeds each.
+
+# Added on 2026-12-04 at about 03:20 PST, before the two runs of this section start. Nothing above is edited.
+before_two_seeds_are_trained_again:
+  why: >
+    Every run so far had a training seed of its own, so nothing here says whether one seed gives one model.
+    The judges train the best entries again from the recipe and the seed. If the same seed can fall into
+    either of the two groups, then a seed is no way to name a model, and a run chosen among seeds could not be
+    made again.
+  runs: >
+    The final recipe at training seed 0 and at training seed 3, each a second time, on the same rows, with the
+    same command and the same code as the first. Scored on the development split with look-alikes at
+    evaluation seeds 0 and 1.
+  predictions:
+    - id: P79
+      confidence: low
+      claim: >
+        Each second run falls into the group of its first: at most 15 true reports of 64 on timeout_pass at
+        seed 0, where the first has 0, and at least 27 at seed 3, where the first has 27.
+    - id: P80
+      confidence: low
+      claim: >
+        Each second run's score on the development split, as the mean of its two evaluation seeds, is within
+        0.03 of its first's: 0.662 at seed 0 and 0.773 at seed 3.
