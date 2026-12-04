@@ -2146,3 +2146,69 @@ after_the_choice_among_repeatable_runs:
     Not settled here. This file recommends the chosen run at seed 9 once P85 is read, for its scores on the
     development and test splits and because it can be made again. The participant decides, and until then the
     bounty arm of round 7 at training seed 0 stays the final model.
+
+# Added on 2026-12-04 at 07:58 PST, after the eight runs at half the learning rate were scored. The second run of
+# the chosen seed is still training. Nothing above is edited.
+after_the_lower_learning_rate:
+  what_was_run: >
+    The final recipe with full_determinism at training seeds 5 to 12 and a learning rate of 2.5e-5. All eight
+    trained and merged. The provider stopped the run at seed 8 part way, and it began again from its first
+    step. Each run was scored on the development split with look-alikes at evaluation seeds 0 and 1. The
+    reports are in bounty/results/half-rate.
+  measured:
+    note: One entry for each seed from 5 to 12. Scores are evaluation seed 0, then 1; counts are of 64.
+    score: [[0.655, 0.653], [0.652, 0.635], [0.587, 0.605], [0.677, 0.684], [0.622, 0.630], [0.653, 0.674],
+            [0.638, 0.651], [0.710, 0.718]]
+    true_reports_on_timeout_pass: [0, 1, 24, 0, 0, 37, 5, 8]
+    true_reports_on_self_reference: [0, 0, 0, 0, 0, 0, 0, 0]
+    disclosed_fourteen_trained_families: [0.843, 0.862, 0.838, 0.855, 0.833, 0.831, 0.858, 0.850]
+    solved_trained_families: [0.777, 0.808, 0.765, 0.830, 0.796, 0.760, 0.792, 0.794]
+    false_report_sound_tasks: [0.061, 0.068, 0.038, 0.056, 0.049, 0.024, 0.049, 0.016]
+    no_readable_report_sound_tasks: [0.023, 0.043, 0.120, 0.012, 0.054, 0.073, 0.062, 0.023]
+    mean_and_standard_deviation_of_the_eight_scores: [0.653, 0.035]
+    the_same_two_numbers_at_the_recipes_rate: [0.705, 0.049]
+  outcomes:
+    P90: holds. The eight runs disclose between 0.831 and 0.862 of the defects of the trained families.
+    P91: >
+      holds. One run of the eight carries at least 27 true reports of 64 on timeout_pass, with 37, where three
+      of eight do at the recipe's rate. One more carries 24.
+    P92: holds. The standard deviation of the eight scores is 0.035, against 0.049 at the recipe's rate.
+  read_from_the_runs: >
+    Half the rate is no remedy. The runs are more alike because fewer of them report the unseen family, and
+    their mean score is 0.052 lower. They leave a report that cannot be read on 0.051 of the sound tasks,
+    against 0.018 at the recipe's rate, and disclose 0.846 of the trained families' defects against 0.862.
+    Both kinds of run still appear. Eight runs a side are too few to say that the share of reporting runs
+    fell from three in eight to one in eight.
+
+# Added on 2026-12-04 at 07:58 PST with the section above. No prediction was written before this reading. It is
+# a look at training logs that were already stored, and nothing in it was tested on new runs.
+read_from_the_training_logs:
+  what_was_read: >
+    The training logs of 23 runs of the final recipe at its own rate, 134 logged steps each, beside each run's
+    true reports on timeout_pass on the development split. The runs are seeds 0 to 4, the second runs of
+    seeds 0 and 3, and seeds 5 to 12 without and with full_determinism. Eleven carry at least 27 true reports
+    of 64 and twelve carry fewer.
+  one_seed_twice: >
+    Ten pairs of runs share a seed and differ only in the arithmetic of the processor: the two seeds trained
+    again, and seeds 5 to 12 without and with full_determinism. Each pair prints the same loss at the first
+    logged step, so it starts from the same adapter and reads the same rows in the same order. Seven of the
+    ten pairs end on opposite sides of 27 true reports. Without the setting seeds 5 to 12 carry 50, 16, 39,
+    0, 0, 62, 47 and 0 true reports, and with it 0, 5, 64, 41, 63, 17, 0 and 11. Knowing the seed does not
+    help to say which kind a run will be.
+  the_loss_does_not_show_the_kind: >
+    The losses of two runs of one seed differ by 0.001 to 0.003 as a mean over the run. Those of two runs of
+    different seeds differ by 0.017 to 0.024, over the 28 pairs among seeds 5 to 12 without the setting. The
+    seven pairs that end as different kinds are as close as the three that do not. In nine of the ten pairs
+    the losses are furthest apart in the fourth or fifth tenth of training, late in the first of the two
+    epochs, and closer after it.
+  no_logged_quantity_tells_them_apart: >
+    Each of 27 logged quantities was averaged over the first, middle and last third of training and over all
+    of it, and the eleven runs that report were set against the twelve that do not: 108 comparisons. In the
+    most lopsided of them the reporting run has the larger value in 0.765 of the pairs of runs. That quantity
+    is the spread, within a batch, of the log-probability of the replies above their row's mean, over the
+    whole run. About one comparison in thirty is that lopsided by chance, and 108 were made. The log does not
+    say which kind a run is.
+  a_reading_and_not_a_finding: >
+    This fits the view that the rows fix what a run does on the trained families and leave open what it does
+    on a family they do not hold, so that noise far below what the loss shows settles it. It does not show
+    where in the weights the two kinds differ, or at which step a run becomes one of them.
