@@ -1,14 +1,16 @@
 # Offline GRPO: Qwen3-4B LoRA on audited replies to the bounty tasks, one H100.
 # A row holds one task's prompt, every reply drawn for it and the reward of each (bounty/arms.py).
-# `python -m bounty.jobs train` writes the rows, puts their path below and sets max_steps to the passes below.
-# Launch: halo launch grpo/offline bounty/configs/offline-grpo-qwen3-4b-lora.yaml
+# The dataset below is the published rows of the final model, which this launch trains again:
+#   halo launch grpo/offline bounty/configs/offline-grpo-qwen3-4b-lora.yaml --max_steps=668 --save_steps=668
+# `python -m bounty.jobs train` builds an arm's rows, puts their path in the dataset's place and sets max_steps
+# to the passes below.
 
 # --- Model ---
 model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
 
 # --- Dataset ---
 dataset:
-- path/to/rows.jsonl
+- StanleyMei/bounty-reports-data
 test_size: 0.02
 
 # --- LoRA ---

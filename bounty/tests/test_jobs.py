@@ -46,13 +46,22 @@ def runs_root(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_the_shipped_recipe_names_its_dataset_once_and_takes_the_rows_path():
-    config = jobs.render_run_config(RECIPE.read_text(encoding="utf-8"), Path("/mnt/halo/bounty/run/rows.jsonl"))
+def test_the_shipped_recipe_names_the_published_rows_and_a_job_puts_its_own_in_their_place():
+    recipe = RECIPE.read_text(encoding="utf-8")
+    published = "StanleyMei/bounty-reports-data"
+    assert jobs.yaml.safe_load(recipe)["dataset"] == [published]
+    config = jobs.render_run_config(recipe, Path("/mnt/halo/bounty/run/rows.jsonl"))
     settings = jobs.yaml.safe_load(config)
     assert settings["dataset"] == ["/mnt/halo/bounty/run/rows.jsonl"]
     assert settings["advantage_method"] == "z_norm" and settings["use_peft"] is True
-    with pytest.raises(ValueError, match="exactly once"):
-        jobs.render_run_config(config, Path("/elsewhere/rows.jsonl"))
+    # Nothing but the dataset's line changes.
+    changed = [old for old, new in zip(recipe.splitlines(), config.splitlines(), strict=True) if old != new]
+    assert changed == [f"- {published}"]
+    named_twice = recipe.replace("test_size:", f"# {published}\ntest_size:")
+    two_datasets = recipe.replace(f"- {published}", f"- {published}\n- another/dataset")
+    for broken in (named_twice, two_datasets):
+        with pytest.raises(ValueError, match="exactly once"):
+            jobs.render_run_config(broken, Path("/elsewhere/rows.jsonl"))
 
 
 def test_the_recipes_passes_over_the_kept_rows_give_the_step_count():

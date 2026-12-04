@@ -38,8 +38,6 @@ from bounty.variants import VariantCounts, build_report_variants
 
 GPU = "H100"
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
-# The path Halo's own offline GRPO recipes write where the rows file goes.
-DATASET_PLACEHOLDER = "path/to/rows.jsonl"
 ISSUES_FILE = "issues.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
@@ -71,9 +69,12 @@ def resolve_step_count(settings: Mapping, replies: int) -> int:
 
 
 def render_run_config(config: str, rows_path: Path) -> str:
-    if config.count(DATASET_PLACEHOLDER) != 1:
-        raise ValueError(f"the config must name its dataset as {DATASET_PLACEHOLDER} exactly once")
-    return config.replace(DATASET_PLACEHOLDER, rows_path.as_posix())
+    """The recipe with the one dataset it names, the published rows, replaced by the rows a job built. Raises
+    when the recipe names more than one dataset or holds that name in a second place."""
+    datasets = yaml.safe_load(config)["dataset"]
+    if len(datasets) != 1 or config.count(datasets[0]) != 1:
+        raise ValueError("the config must name one dataset, exactly once")
+    return config.replace(datasets[0], rows_path.as_posix())
 
 
 def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:

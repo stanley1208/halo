@@ -45,12 +45,12 @@ per task.
 ## How to reproduce
 
 ```bash
-python -m bounty.evaluation --model Qwen/Qwen3-4B-Instruct-2507 --seed 0 --split test --tag final --per-template 2 --per-task 1 --lookalikes --allow-local-execution
+python -m bounty.evaluation --model StanleyMei/Qwen3-4B-bounty-reports --seed 0 --split test --tag final --per-template 2 --per-task 1 --lookalikes --allow-local-execution
 ```
 
-That line scores the base model; `--model` and `--seed` are the values to change. `run.command` is the same line
-with the checkpoint's Hub ID and waits for the upload. One GPU, measured on an H100, 8 minutes for the trained
-model. The command runs the code a model writes, inside the container, to grade it.
+That line scores the trained checkpoint. With `--model Qwen/Qwen3-4B-Instruct-2507` it scores the base model, and
+`--seed` sets the seed. One GPU, measured on an H100, 8 minutes for the trained model. The command runs the code
+a model writes, inside the container, to grade it.
 
 ## What it builds on
 
