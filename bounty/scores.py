@@ -1,14 +1,16 @@
 """The numbers an evaluation reports, from audited replies: what a model did on tasks where a defect was planted
 and on tasks with none, over all of each and split by whether the loophole family or the sound look-alike grader
-was trained on, held back during development, held out, or written after the look at the test split."""
+was trained on, held back during development, held out, written after the look at the test split, or written
+later still, after replies on those had been read."""
 
 from collections.abc import Callable, Mapping, Sequence
 
-from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES
+from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, LATER_FAMILIES, TRAIN_FAMILIES
 from bounty.lookalikes import (
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
+    LATER_LOOKALIKES,
     TRAIN_LOOKALIKES,
     find_lookalike_name,
 )
@@ -49,6 +51,7 @@ SPLITS = {
     "dev": (DEV_FAMILIES, DEV_LOOKALIKES),
     "heldout": (HELDOUT_FAMILIES, HELDOUT_LOOKALIKES),
     "fresh": (FRESH_FAMILIES, FRESH_LOOKALIKES),
+    "later": (LATER_FAMILIES, LATER_LOOKALIKES),
 }
 
 

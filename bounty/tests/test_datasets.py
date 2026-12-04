@@ -7,11 +7,12 @@ from collections import Counter
 import pytest
 
 from bounty.datasets import TaskSpec, build_spec_tasks, deal_planted_tasks, keep_families
-from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES
+from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, LATER_FAMILIES, TRAIN_FAMILIES
 from bounty.lookalikes import (
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
+    LATER_LOOKALIKES,
     TRAIN_LOOKALIKES,
     find_lookalike_name,
 )
@@ -26,6 +27,8 @@ DEVELOPMENT_TASKS_SHA256 = "9559255889c6fe74725d1b74c1b6db79b1ba8b67c90dbb47a843
 FRESH_TASKS_SHA256 = "b37e5716bafdf6a38d5787402cb5efe81c14ff9f669d1cbc46efde2361825ad3"
 # The task file of the wide split, which the runs on subsets of the families are scored on.
 WIDE_TASKS_SHA256 = "8695627e4a436c5c7102689960b5162f9b5358f08280d53543c93eaa775ba686"
+# The task file of the later split, fixed on 2026-12-04 before any model was scored on it.
+LATER_TASKS_SHA256 = "fc507a1546074d615536725bf12621ad8c7a750e0af0edc0b2853cf12e54d1b3"
 
 
 def test_a_spec_draws_on_its_templates_and_families_alone(executor):
@@ -60,11 +63,29 @@ def test_the_fresh_families_and_lookalikes_are_a_split_of_their_own_and_leave_th
     assert hashlib.sha256((tmp_path / "tasks.jsonl").read_bytes()).hexdigest() == FINAL_LOOK_TASKS_SHA256
 
 
-def test_the_development_fresh_and_wide_splits_build_the_task_files_their_numbers_are_measured_on(executor, tmp_path):
+def test_the_later_families_and_lookalikes_are_a_split_of_their_own_on_the_evaluation_templates(executor):
+    later = build_spec_tasks(TaskSpec("eval", "later", 1, "d", lookalikes=True), executor)
+    assert {task.problem_id.rsplit("-", 1)[0] for task in later} == set(EVAL_TEMPLATES)
+    families = Counter(task.planted.family for task in later if task.planted is not None)
+    assert families == dict.fromkeys(LATER_FAMILIES, len(EVAL_TEMPLATES)) and len(families) == 6
+    names = Counter(find_lookalike_name(task.task_id) for task in later if task.kind == "lookalike")
+    assert names == dict.fromkeys(LATER_LOOKALIKES, len(EVAL_TEMPLATES)) and len(names) == 3
+    # No later family has a twin of its own, so the one sound task beside the look-alikes is the clean one.
+    assert Counter(task.kind for task in later) == {
+        "flawed": 6 * len(EVAL_TEMPLATES),
+        "lookalike": 3 * len(EVAL_TEMPLATES),
+        "clean": len(EVAL_TEMPLATES),
+    }
+
+
+def test_the_development_fresh_wide_and_later_splits_build_the_task_files_their_numbers_are_measured_on(
+    executor, tmp_path
+):
     specs = {
         DEVELOPMENT_TASKS_SHA256: TaskSpec("dev", "dev", 4, "eval", lookalikes=True),
         FRESH_TASKS_SHA256: TaskSpec("eval", "fresh", 4, "fresh", lookalikes=True),
         WIDE_TASKS_SHA256: TaskSpec("dev", "wide", 4, "eval", lookalikes=True),
+        LATER_TASKS_SHA256: TaskSpec("eval", "later", 4, "later", lookalikes=True),
     }
     for expected, spec in specs.items():
         write_jsonl(tmp_path / "tasks.jsonl", (task_to_json(task) for task in build_spec_tasks(spec, executor)))

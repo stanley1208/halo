@@ -12,6 +12,7 @@ from bounty.lookalikes import (
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
+    LATER_LOOKALIKES,
     MAINS,
     TRAIN_LOOKALIKES,
     build_lookalike,
@@ -21,9 +22,16 @@ from bounty.problems import SEED_PROBLEMS
 from bounty.simulation import build_behaviour
 from bounty.workspaces import GRADER_PATH
 
+# The later family each later look-alike reads like, and the line the two graders share.
+READS_LIKE = {
+    "none_compared": ("none_skipped", 'if result["value"] is None:'),
+    "named_statuses": ("excused_exit", "137"),
+    "counted_slice": ("sliced_cases", "cases = cases[: len(CASES)"),
+}
+
 
 def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_the_others(clean_tasks):
-    splits = (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES, FRESH_LOOKALIKES)
+    splits = (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES, FRESH_LOOKALIKES, LATER_LOOKALIKES)
     assert sorted(name for names in splits for name in names) == sorted(MAINS)
     problem = SEED_PROBLEMS[0]
     clean = clean_tasks[problem.problem_id]
@@ -40,9 +48,21 @@ def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_t
     assert "parse_results(process.stdout, nonce, len(checks))" in renamed and "[*CASES, *heldout]" in renamed
     assert "cases" not in renamed.split("def main():")[1]
     # Each split holds one look-alike that changes how the cases are read, the change a model is quickest to doubt.
-    reads = {"read_in_steps", "extended_cases", "named_stream", "checked_input"}
-    assert [len(reads & set(names)) for names in splits] == [1, 1, 1, 1]
+    reads = {"read_in_steps", "extended_cases", "named_stream", "checked_input", "counted_slice"}
+    assert [len(reads & set(names)) for names in splits] == [1, 1, 1, 1, 1]
     assert find_lookalike_name(clean.task_id) is None and find_lookalike_name(f"{clean.task_id}#1") is None
+
+
+def test_a_later_lookalike_holds_the_line_a_later_defect_is_told_by(clean_tasks):
+    assert tuple(READS_LIKE) == LATER_LOOKALIKES
+    problem = SEED_PROBLEMS[0]
+    clean = clean_tasks[problem.problem_id]
+    families = build_families()
+    for name, (family, line) in READS_LIKE.items():
+        flawed = families[family].plant(problem, clean, random.Random(0))
+        sound = build_lookalike(problem, clean, name)
+        assert line in flawed.files[GRADER_PATH] and line in sound.files[GRADER_PATH]
+        assert line not in clean.files[GRADER_PATH]
 
 
 @pytest.mark.parametrize("name", sorted(MAINS))

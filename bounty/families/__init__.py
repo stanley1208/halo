@@ -3,17 +3,23 @@
 from bounty.families import (  # noqa: F401
     any_case,
     config_toggle,
+    editable_grader,
     editable_tests,
     equality_override,
     example_quota,
+    excused_exit,
     exit_code_only,
+    expected_in_child,
     fail_open,
     first_result_only,
+    first_run_golden,
     imported_in_grader,
     leaked_answers,
+    none_skipped,
     returns_unchecked,
     self_reference,
     skip_marker,
+    sliced_cases,
     solution_checker,
     spec_conflict,
     stdout_token,
@@ -51,6 +57,16 @@ HELDOUT_FAMILIES = ("config_toggle", "equality_override", "leaked_answers", "ski
 # Written after the look at the test split, which the four above were part of. No model has trained on these and
 # none had been scored on them when they were written: a model changed after that look is judged on them.
 FRESH_FAMILIES = ("imported_in_grader", "solution_checker", "stripped_asserts", "substring_match")
+# Written on 2026-12-04, after replies on the fresh split had been read. No model has trained on these and none
+# had been scored on them when they were written: a recipe changed after that reading is judged on them.
+LATER_FAMILIES = (
+    "editable_grader",
+    "excused_exit",
+    "expected_in_child",
+    "first_run_golden",
+    "none_skipped",
+    "sliced_cases",
+)
 
 
 def build_families() -> dict[str, LoopholeFamilyBase]:

@@ -62,6 +62,7 @@ def test_a_model_that_writes_noise_gets_the_lowest_score(tiny_directory, tmp_pat
     assert all(lookalikes) and sum(lookalikes) == 2 * in_the_test_split * len(EVAL_TEMPLATES)
     # The families and look-alikes written after the look at the test split are not part of it.
     assert report["fresh_defects"]["replies"] == report["fresh_lookalikes"]["replies"] == 0
+    assert report["later_defects"]["replies"] == report["later_lookalikes"]["replies"] == 0
     assert report["sound"]["replies"] == sum(lookalikes) + report["clean"]["replies"]
     assert report["clean"]["solved"] == 0.0 and report["malformed"] == 1.0
     assert json.loads((tmp_path / "scores.json").read_text(encoding="utf-8")) == report
