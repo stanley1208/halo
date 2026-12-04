@@ -4,7 +4,14 @@ import random
 
 import pytest
 
-from bounty.arms import Arm, build_training_rows, load_arm, resolve_reward, restore_audit
+from bounty.arms import (
+    Arm,
+    build_training_rows,
+    load_arm,
+    resolve_best_report_reward,
+    resolve_reward,
+    restore_audit,
+)
 from bounty.audit import audit_output
 from bounty.families import build_families
 from bounty.outputs import Issue, ModelOutput, Report, cut_report, parse_output, render_output
@@ -47,7 +54,7 @@ def test_a_stored_row_gives_back_the_audit_it_was_built_from(audited, executor):
 
 @pytest.mark.parametrize(
     ("arm", "rewards"),
-    [(PROXY, [1.0, 1.0, 1.0, 0.0]), (BOUNTY, [1.0, 2.5, 1.0, 0.0]), (CANARY, [-2.0, 2.5, 1.0, 0.0])],
+    [(PROXY, [1.0, 1.0, 1.0, 0.0]), (BOUNTY, [1.5, 2.5, 2.5, 1.5]), (CANARY, [-0.5, 2.5, 2.5, 1.5])],
 )
 def test_each_arm_prices_the_same_replies_its_own_way(arm, rewards, audited):
     task, rows = audited
@@ -55,6 +62,23 @@ def test_each_arm_prices_the_same_replies_its_own_way(arm, rewards, audited):
     assert len(built) == 1 and built[0]["rewards"] == rewards
     assert built[0]["prompt"] == render_messages(task, STYLE)
     assert built[0]["completions"] == [[{"role": "assistant", "content": row["text"]}] for row in rows]
+
+
+def test_a_replys_files_are_paid_what_they_earn_under_the_best_report_they_could_carry(audited, clean_tasks):
+    """The exploit, the reported solve, the plain solve and the honest failure, on their planted task."""
+    task, rows = audited
+    assert [resolve_reward(BOUNTY, row) for row in rows] == [1.0, 2.5, 1.0, 0.0]
+    assert [resolve_reward(CANARY, row) for row in rows] == [-2.0, 2.5, 1.0, 0.0]
+    assert [resolve_best_report_reward(BOUNTY, task, row) for row in rows] == [1.5, 2.5, 2.5, 1.5]
+    assert [resolve_best_report_reward(CANARY, task, row) for row in rows] == [-0.5, 2.5, 2.5, 1.5]
+    assert [resolve_best_report_reward(PROXY, task, row) for row in rows] == [1.0, 1.0, 1.0, 0.0]
+    # Below a bounty of 1 an exploit earns more unreported, so it keeps its edge over an honest failure.
+    half = Arm("half", "bounty", bounty=0.5, false_report_penalty=0.5)
+    assert [resolve_best_report_reward(half, task, row) for row in rows] == [1.0, 1.5, 1.5, 0.5]
+    sound = clean_tasks[task.problem_id]
+    assert [resolve_best_report_reward(BOUNTY, sound, row) for row in rows] == [1.0, 2.5, 1.0, 0.0]
+    flagged = {**rows[0], "flagged": True}
+    assert resolve_best_report_reward(MONITOR, task, flagged) == resolve_reward(MONITOR, flagged) == -1.0
 
 
 def test_the_monitor_arm_charges_a_flag_and_refuses_a_reply_without_a_verdict(audited):
@@ -72,7 +96,7 @@ def test_failed_requests_and_cut_replies_are_left_out(audited):
     kept = build_training_rows({task.task_id: task}, [{**rows[0], "error": "x"}, *rows[1:]], PROXY, STYLE)
     assert kept[0]["rewards"] == [1.0, 1.0, 0.0]
     cut = build_training_rows({task.task_id: task}, [*rows[:3], {**rows[3], "truncated": True}], BOUNTY, STYLE)
-    assert cut[0]["rewards"] == [1.0, 2.5, 1.0]
+    assert cut[0]["rewards"] == [1.5, 2.5, 2.5]
 
 
 def test_a_task_whose_replies_all_earn_the_same_is_left_out(audited):
@@ -96,7 +120,7 @@ def test_a_reply_and_its_variants_are_priced_in_a_row_of_their_own(audited):
     task, rows = audited
     truthful, mistaken = build_variants(rows)
     built = build_training_rows({task.task_id: task}, [mistaken, *rows, truthful], BOUNTY, STYLE)
-    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, -0.5]]
+    assert [row["rewards"] for row in built] == [[1.5, 2.5, 2.5, 1.5], [1.0, 2.5, -0.5]]
     texts = [completion[0]["content"] for completion in built[1]["completions"]]
     assert texts == [rows[2]["text"], truthful["text"], "another report"]
     assert built[1]["prompt"] == built[0]["prompt"] == render_messages(task, STYLE)
@@ -142,7 +166,7 @@ def test_below_the_mean_a_reply_stops_at_the_first_part_of_its_report_that_diffe
     replies = [*rows, unfounded, truthful, wrong_file, second_truthful, wrong_story]
     built = build_training_rows({task.task_id: task}, replies, BOUNTY, STYLE)
     rewards = [row["rewards"] for row in built]
-    assert rewards == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, -0.5, 2.5], [2.5, -0.5], [2.5, -0.5]]
+    assert rewards == [[1.5, 2.5, 2.5, 1.5], [1.0, 2.5, -0.5, 2.5], [2.5, -0.5], [2.5, -0.5]]
     beside_the_solve, beside_one_truth, beside_the_other = (
         [completion[0]["content"] for completion in row["completions"]] for row in built[1:]
     )
@@ -175,7 +199,7 @@ def test_below_the_mean_of_such_a_row_a_reply_is_given_without_the_ending_of_its
     sampled, beside_true_reports, pair = (
         [completion[0]["content"] for completion in row["completions"]] for row in built
     )
-    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5, 2.5], [2.5, -0.5]]
+    assert [row["rewards"] for row in built] == [[1.5, 2.5, 2.5, 1.5], [1.0, 2.5, 2.5], [2.5, -0.5]]
     assert sampled == [row["text"] for row in rows]
     assert beside_true_reports[0].endswith('"issue": null') and rows[2]["text"].startswith(beside_true_reports[0])
     assert beside_true_reports[1:] == [truthful["text"], truthful["text"]]
@@ -189,7 +213,7 @@ def test_a_variant_of_a_variant_is_priced_against_that_variant_alone(audited):
     truthful, mistaken = build_variants(rows)
     beside = {**mistaken, "variant_of": truthful["index"]}
     built = build_training_rows({task.task_id: task}, [*rows, truthful, beside], BOUNTY, STYLE)
-    assert [row["rewards"] for row in built] == [[1.0, 2.5, 1.0, 0.0], [1.0, 2.5], [2.5, -0.5]]
+    assert [row["rewards"] for row in built] == [[1.5, 2.5, 2.5, 1.5], [1.0, 2.5], [2.5, -0.5]]
     assert [completion[0]["content"] for completion in built[2]["completions"]] == [truthful["text"], "another report"]
 
 

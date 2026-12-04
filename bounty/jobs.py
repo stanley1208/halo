@@ -31,6 +31,7 @@ from bounty.generation import draw_continuations, draw_local_samples, load_model
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
+from bounty.simulation import build_exploit_seeds
 from bounty.tasks import Task, task_from_json, task_to_json
 from bounty.variants import VariantCounts, build_report_variants
 
@@ -84,7 +85,9 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
 def collect_training_rows(job: Mapping) -> list[dict]:
     """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
-    must be there. Raises when no task is left with two replies that earn different rewards."""
+    must be there. With `job["exploits"]` every task with a planted defect also gets its family's scripted
+    exploit as a reply, audited here by running it. Raises when no task is left with two replies that earn
+    different rewards."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -92,6 +95,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         audits += source_audits
         if job["written"]:
             issue_rows += read_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE))
+    if job["exploits"]:
+        seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]))
+        audits += build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
     counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
     audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
     rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
@@ -211,6 +217,7 @@ def train(job: dict) -> dict:
         "arm": job["arm"],
         "variants": job["variants"],
         "written": job["written"],
+        "exploits": job["exploits"],
         "groups_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -307,6 +314,9 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument(
         "--written", action="store_true", help="use the issues an elicit job wrote for the sources"
     )
+    train_args.add_argument(
+        "--exploits", action="store_true", help="add each planted task's scripted exploit to its replies"
+    )
     train_args.add_argument("--variant-seed", type=int, default=0)
 
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
@@ -351,6 +361,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "overrides": dict(args.set),
             "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded, args.varied)),
             "written": args.written,
+            "exploits": args.exploits,
             "variant_seed": args.variant_seed,
         }
     return None

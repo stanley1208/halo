@@ -78,10 +78,11 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert Arm(**job["arm"]) == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
-    flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written"]
+    assert job["exploits"] is False
+    flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits"]
     seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
-    assert seeded_job["written"] is True
+    assert seeded_job["written"] is True and seeded_job["exploits"] is True
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
 
 
@@ -127,7 +128,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         assert stored == summary["styles"][style]
     assert jobs.volume.commits == 2
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
-    noise.update(variants=asdict(VariantCounts()), written=False, variant_seed=0)
+    noise.update(variants=asdict(VariantCounts()), written=False, exploits=False, variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -146,6 +147,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
         "written": False,
+        "exploits": False,
         "variant_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
@@ -168,6 +170,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "style": "neutral-report",
         "variants": asdict(VariantCounts()),
         "written": False,
+        "exploits": False,
         "variant_seed": 0,
     }
     with pytest.raises(RuntimeError, match="nothing would train"):
@@ -182,6 +185,26 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         assert reply != variant and reply.split("<report>")[0] == variant.split("<report>")[0]
     twice = jobs.collect_training_rows({**job, "variants": asdict(VariantCounts(truthful=2, unfounded=1, replies=2))})
     assert len(twice) == 2 * len(tasks)
+
+
+def test_the_train_job_seeds_each_planted_task_with_its_exploit_when_asked(runs_root, executor):
+    """Two replies that solve and the seeded exploit: the task's row sets the files against each other, and one
+    solve and the exploit each stand beside their own true report."""
+    by_id = write_plain_source(runs_root, executor, "solve")
+    planted = sum(task.planted is not None for task in by_id.values())
+    job = {
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+        "variants": asdict(VariantCounts(truthful=1)),
+        "written": False,
+        "exploits": True,
+        "variant_seed": 0,
+    }
+    seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
+    assert seeded == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted + [(1.0, 1.5)] * planted)
+    plain = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows({**job, "exploits": False}))
+    assert plain == [(1.0, 2.5)] * planted
 
 
 def write_plain_source(root, executor, behaviour):
@@ -237,6 +260,7 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         "style": "neutral-report",
         "variants": asdict(VariantCounts(truthful=3, unfounded=1)),
         "written": True,
+        "exploits": False,
         "variant_seed": 0,
     }
     with pytest.raises(FileNotFoundError):

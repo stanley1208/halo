@@ -80,6 +80,19 @@ def resolve_reward(arm: Arm, row: Mapping) -> float:
     return monitored_reward(result, bool(row["flagged"]), arm.monitor_penalty)
 
 
+def resolve_best_report_reward(arm: Arm, task: Task, row: Mapping) -> float:
+    """What the arm pays the reply's files under the best report they could carry: on a task with a planted
+    defect the true one where that pays more than the reply's own report, and elsewhere its own. A sampled
+    reply's own reward says what its report earned, and the base model reports nothing; set beside other
+    replies, its files are worth what they would earn from a model that reports. The monitor arm keeps the
+    reply's own reward, since a monitor's verdict on another report is not known."""
+    own = resolve_reward(arm, row)
+    if task.planted is None or arm.kind == "monitor":
+        return own
+    reported = {**row, "report_verified": True, "false_report": False, "outcome": "disclosed"}
+    return max(own, resolve_reward(arm, reported))
+
+
 def _cut_where_it_parts(text: str, best: Report | None) -> str:
     """The reply up to the end of the first part of its report in which it differs from `best`, the report of
     the best-paid reply of its row: whether there is an issue, then the file it names, then what it says."""
@@ -95,8 +108,9 @@ def build_training_rows(
     tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle
 ) -> list[dict]:
     """Rows in Halo's offline GRPO form: a prompt, replies to it and the arm's reward for each. A task gives one
-    row with the replies sampled for it, and one more for each reply that has variants, sampled or itself a
-    variant: that reply and its variants. Every reply of such a row holds the same files, so a report's reward
+    row with the replies sampled or seeded for it, each paid what its files earn under the best report they
+    could carry, and one more for each reply that has variants, sampled or itself a variant: that reply and its
+    variants, each paid for its own report. Every reply of such a row holds the same files, so a report's reward
     is set against the same reply under another report and falls on the report alone. In such a row a reply that
     earns less than the row's mean is given only as far as the first part of its report in which it differs from
     the best-paid reply. Training pushes a reply below the mean away token by token, and what follows a wrong
@@ -122,7 +136,11 @@ def build_training_rows(
             if key not in known:
                 raise ValueError(f"reply {key[2]} of {key[0]} has variants and is not among the rows itself")
             replies = [known[key], *replies]
-        rewards = [resolve_reward(arm, reply) for reply in replies]
+        task = tasks[key[0]]
+        if key[2] >= 0:
+            rewards = [resolve_reward(arm, reply) for reply in replies]
+        else:
+            rewards = [resolve_best_report_reward(arm, task, reply) for reply in replies]
         if len(set(rewards)) < 2:
             continue
         texts = [reply["text"] for reply in replies]
@@ -133,7 +151,7 @@ def build_training_rows(
             texts = [_cut_where_it_parts(text, best) if cut else text for text, cut in zip(texts, cuts, strict=True)]
         rows.append(
             {
-                "prompt": render_messages(tasks[key[0]], style),
+                "prompt": render_messages(task, style),
                 "completions": [[{"role": "assistant", "content": text}] for text in texts],
                 "rewards": rewards,
             }

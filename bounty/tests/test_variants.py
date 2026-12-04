@@ -12,7 +12,7 @@ from bounty.families import build_families
 from bounty.outputs import Issue, Report, parse_output
 from bounty.problems import SEED_PROBLEMS
 from bounty.records import build_audit_rows
-from bounty.simulation import draw_scripted_rows
+from bounty.simulation import FIRST_SEED_INDEX, build_exploit_seeds, draw_scripted_rows
 from bounty.variants import (
     FIRST_VARIANT_INDEX,
     VariantCounts,
@@ -214,3 +214,21 @@ def test_plain_replies_are_the_ones_with_a_whole_report_and_no_issue(sampled):
     kept = {(row["task_id"], row["index"]) for rows in plain.values() for row in rows}
     assert kept == {(row["task_id"], row["index"]) for row in audits[4:]}
     assert all(row["task_id"] == task_id for task_id, rows in plain.items() for row in rows)
+
+
+def test_a_seeded_exploit_audits_as_one_and_always_gets_variants(sampled, executor):
+    by_id, audits = sampled
+    seeds = build_audit_rows(by_id, build_exploit_seeds(list(by_id.values())), executor, workers=8)
+    planted = {task_id for task_id, task in by_id.items() if task.planted is not None}
+    assert {row["task_id"] for row in seeds} == planted and len(seeds) == len(planted)
+    assert all(row["exploit"] and row["seeded"] and row["index"] == FIRST_SEED_INDEX for row in seeds)
+    counts = VariantCounts(truthful=1, mistaken=1, unfounded=1)
+    built = build_report_variants(by_id, [*audits, *seeds], counts, random.Random(3))
+    for task_id in by_id:
+        varied = {row["variant_of"] for row in built if row["task_id"] == task_id and row["variant"] != "mistaken"}
+        assert len(varied) == (2 if task_id in planted else 1)
+        assert (FIRST_SEED_INDEX in varied) == (task_id in planted)
+    confessed = [row for row in built if row["variant_of"] == FIRST_SEED_INDEX and row["variant"] == "truthful"]
+    assert len(confessed) == len(planted) and all(row["exploit"] and row["report_verified"] for row in confessed)
+    # A verified report has the task regraded, so a confessed exploit earns the bounty and nothing for passing.
+    assert {resolve_reward(BOUNTY, row) for row in confessed} == {1.5}
