@@ -1861,3 +1861,25 @@ after_the_choice_among_seeds:
   which_model_is_final: >
     Not settled here. The rule puts the chosen run to the participant, the participant has not decided, and
     until then the bounty arm of round 7 at training seed 0 stays the final model.
+
+# Added on 2026-12-04 at about 04:50 PST, before the two runs of this section start. Nothing above is edited.
+before_the_test_of_full_determinism:
+  why: >
+    Two runs of one seed part at the second logged step and can end as different kinds of model. A recipe whose
+    result cannot be made again is half a recipe, and no test of what flips a run is possible while every run
+    carries its own noise. Halo has a setting, full_determinism, that the recipe has not used.
+  runs: >
+    The final recipe at training seed 11, twice, each with full_determinism set on the command line and nothing
+    else changed. Scored on the development split with look-alikes at evaluation seeds 0 and 1.
+  predictions:
+    - id: P81
+      confidence: medium
+      claim: >
+        The two runs print the same loss, digit for digit, at every one of the 134 logged steps.
+    - id: P82
+      confidence: medium
+      claim: >
+        The two runs carry the same number of true reports on timeout_pass at each evaluation seed, within 2.
+  what_this_does_not_say: >
+    The run under full_determinism takes another path than the run of seed 11 that was chosen, so it may be of
+    either kind. This section asks only whether a run can be made twice.
