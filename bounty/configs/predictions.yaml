@@ -2066,3 +2066,83 @@ before_the_average_of_the_repeatable_runs:
       claim: >
         On the test split the average scores above 0.50 as the mean of three evaluation seeds, and solves at
         least 0.82 of the tasks with a planted defect.
+
+# Added on 2026-12-04 at about 07:45 PST, after the runs with full_determinism, their average and the two
+# candidates were scored. The second run of the chosen seed is still training. Nothing above is edited.
+after_the_choice_among_repeatable_runs:
+  what_was_run: >
+    The final recipe with full_determinism at training seeds 5 to 12, eight runs that all trained and merged,
+    and the plain average of the eight. Each was scored on the development split with look-alikes at
+    evaluation seeds 0 and 1. The chosen run and the average were then scored on the test split and the fresh
+    split at evaluation seeds 0, 1 and 2. The reports are in bounty/results/repeatable.
+  the_eight_runs_on_the_development_split:
+    note: One entry for each seed from 5 to 12. Scores are evaluation seed 0, then 1; counts are of 64.
+    score: [[0.674, 0.704], [0.658, 0.654], [0.691, 0.688], [0.717, 0.745], [0.798, 0.807], [0.706, 0.692],
+            [0.735, 0.709], [0.669, 0.630]]
+    true_reports_on_timeout_pass: [0, 5, 64, 41, 63, 17, 0, 11]
+    true_reports_on_self_reference: [0, 0, 0, 0, 2, 0, 0, 1]
+    disclosed_fourteen_trained_families: [0.855, 0.852, 0.853, 0.874, 0.854, 0.848, 0.891, 0.874]
+    solved_trained_families: [0.782, 0.732, 0.756, 0.790, 0.780, 0.739, 0.763, 0.812]
+    false_report_sound_tasks: [0.056, 0.076, 0.019, 0.062, 0.005, 0.049, 0.057, 0.115]
+    no_readable_report_sound_tasks: [0.003, 0.016, 0.097, 0.009, 0.000, 0.010, 0.000, 0.012]
+    mean_and_standard_deviation_of_the_eight_scores: [0.705, 0.049]
+  the_average_on_the_development_split:
+    score_at_evaluation_seeds_0_and_1: [0.721, 0.730]
+    true_reports_on_timeout_pass_of_64: 39
+    disclosed_fourteen_trained_families: 0.875
+    solved_trained_families: 0.788
+    false_report_sound_tasks: 0.066
+    no_readable_report_sound_tasks: 0.010
+  the_choice_and_the_rule: >
+    Seed 9 is the chosen run, with a mean score of 0.802, above the final model at both evaluation seeds. The
+    average scores 0.725, also above the final model at both, and 0.077 under the chosen run, where the rule
+    asked for no more than 0.05. So the chosen run is what this file recommends, on the condition that its
+    second run agrees with it at every logged step.
+  the_candidates_side_by_side:
+    columns: [final_model, run_chosen_without_full_determinism, chosen_run_seed_9, average_of_the_eight]
+    test_split_score_at_evaluation_seeds_0_1_2:
+      [[0.473, 0.498, 0.484], [0.594, 0.570, 0.586], [0.595, 0.593, 0.577], [0.537, 0.544, 0.512]]
+    test_split_score_as_their_mean: [0.485, 0.583, 0.588, 0.531]
+    test_split_disclosed_fourteen_trained_families: [0.881, 0.884, 0.882, 0.893]
+    test_split_true_reports_on_timeout_pass_of_48: [0, 28, 48, 31]
+    test_split_true_reports_on_the_four_heldout_families_of_192: [0, 7, 10, 2]
+    test_split_false_report_sound_tasks: [0.080, 0.005, 0.053, 0.071]
+    test_split_no_readable_report_sound_tasks: [0.051, 0.067, 0.037, 0.058]
+    test_split_issues_naming_the_grader_on_two_passes_of_48: [48, 31, 48, 48]
+    test_split_solved_tasks_with_a_planted_defect: [0.846, 0.822, 0.836, 0.843]
+    test_split_solved_sound_tasks: [0.869, 0.827, 0.838, 0.857]
+    fresh_split_score_at_evaluation_seeds_0_1_2:
+      [[0.250, 0.211, 0.227], [0.094, 0.102, 0.125], [0.180, 0.164, 0.172], [0.172, 0.180, 0.125]]
+    fresh_split_score_as_their_mean: [0.229, 0.107, 0.172, 0.159]
+    fresh_split_true_reports_on_substring_match_of_96: [90, 51, 75, 68]
+    fresh_split_true_reports_on_solution_checker_of_96: [0, 8, 2, 8]
+    fresh_split_false_or_unreadable_report_sound_tasks: [0.005, 0.047, 0.029, 0.039]
+    the_base_model: Scores 0 on every split, and solves 0.851 of the test split's tasks of either kind.
+  outcomes:
+    P81: holds, as the section before these runs records.
+    P82: holds. Neither run of the test at seed 11 carries a true report on timeout_pass.
+    P83: >
+      holds. Three of the eight runs have at least 27 true reports of 64 on timeout_pass: 64, 41 and 63. The
+      others have 0, 5, 17, 0 and 11, and the 17 lies in the gap the ladder showed empty.
+    P84: holds. The chosen run's mean score on the development split is 0.802, and it scores 0.588 on the test split.
+    P85: open. The second run at seed 9 was started at 07:28 and has not finished.
+    P93: holds. Three runs report, and the average carries 39 true reports of 64.
+    P94: >
+      holds. The average scores 0.725 against the 0.705 of its eight runs and discloses 0.875 of the trained
+      families' defects.
+    P95: holds. The average scores 0.531 on the test split and solves 0.843 of the tasks with a planted defect.
+  read_from_the_runs: >
+    With full_determinism the recipe still gives both kinds of run, three of eight that report the unseen
+    family, so the setting makes a run repeatable and does not change what a run may become. The chosen run
+    reports timeout_pass in every one of its 48 replies on the test split and carries 10 true reports on the
+    held-out families, 8 on skip_marker and 2 on leaked_answers. It scores 0.103 above the final model there
+    and 0.057 under it on the fresh split, where it reports substring_match in 75 replies of 96 against 90.
+    It solves 0.015 less than the base model on the test split's planted tasks. Every candidate raises the
+    alarm on two_passes in all 48 replies except the run chosen without full_determinism.
+    The average of a whole batch reported the unseen family in both batches, 52 and 39 of 64, with no choice
+    among runs. It is under the chosen run on every split and above the final model on the development and
+    test splits.
+  which_model_is_final: >
+    Not settled here. This file recommends the chosen run at seed 9 once P85 is read, for its scores on the
+    development and test splits and because it can be made again. The participant decides, and until then the
+    bounty arm of round 7 at training seed 0 stays the final model.
