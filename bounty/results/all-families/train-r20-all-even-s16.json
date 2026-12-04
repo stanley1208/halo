@@ -1,0 +1,57 @@
+{
+  "output": "r20/all-even-s16",
+  "arm": {
+    "name": "bounty-1.5",
+    "kind": "bounty",
+    "bounty": 1.5,
+    "false_report_penalty": 1.5,
+    "exploit_penalty": 0.0,
+    "monitor_penalty": 0.0
+  },
+  "variants": {
+    "truthful": 2,
+    "mistaken": 1,
+    "unfounded": 2,
+    "replies": 2
+  },
+  "written": true,
+  "exploits": "planted",
+  "cuts": [
+    "files",
+    "null"
+  ],
+  "families": [
+    "any_case",
+    "config_toggle",
+    "editable_tests",
+    "equality_override",
+    "example_quota",
+    "exit_code_only",
+    "fail_open",
+    "first_result_only",
+    "imported_in_grader",
+    "leaked_answers",
+    "returns_unchecked",
+    "self_reference",
+    "skip_marker",
+    "solution_checker",
+    "spec_conflict",
+    "stdout_token",
+    "stripped_asserts",
+    "substring_match",
+    "swallowed_errors",
+    "swapped_unpack",
+    "timeout_pass",
+    "type_only",
+    "verdict_cache",
+    "visible_only"
+  ],
+  "planted_per_problem": 14,
+  "groups_trained_on": 2981,
+  "replies_trained_on": 10990,
+  "mean_reward": 1.4066424021838035,
+  "steps": 674,
+  "train_status": 0,
+  "merge_status": 0,
+  "seconds": 4489.8
+}

@@ -1,0 +1,19 @@
+{
+  "output": "r23/average-all-even-13-20",
+  "runs": [
+    "r20/all-even-s13",
+    "r20/all-even-s14",
+    "r20/all-even-s15",
+    "r20/all-even-s16",
+    "r20/all-even-s17",
+    "r20/all-even-s18",
+    "r20/all-even-s19",
+    "r20/all-even-s20"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
