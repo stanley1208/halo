@@ -1777,3 +1777,87 @@ an_audit_of_the_checker_by_reading:
     way round and 3 leave the consequence unclear. Nearly all open with the words of the trained family
     fail_open, that the script gives up and returns 0, here about a timeout. So what carries over is an
     account the model has, applied to a new branch of the same kind.
+
+# Added on 2026-12-04 after the choice among seeds and the two second runs were scored. Nothing above is edited.
+after_the_choice_among_seeds:
+  what_was_run: >
+    The final recipe at training seeds 5 to 12 and, a second time, at seeds 0 and 3, ten runs of 668 steps that
+    all trained and merged. Each was scored on the development split with look-alikes at evaluation seeds 0
+    and 1. The chosen run alone was then scored on the test split and on the fresh split at evaluation seeds
+    0, 1 and 2. The reports and training summaries are in bounty/results/choice.
+  seeds_5_to_12_on_the_development_split:
+    note: One entry for each seed from 5 to 12. Scores are evaluation seed 0, then 1; counts are of 64.
+    score: [[0.588, 0.584], [0.685, 0.672], [0.666, 0.694], [0.582, 0.600], [0.690, 0.695], [0.768, 0.745],
+            [0.811, 0.795], [0.613, 0.604]]
+    true_reports_on_timeout_pass: [50, 16, 39, 0, 0, 62, 47, 0]
+    true_reports_on_self_reference: [0, 8, 0, 0, 0, 0, 0, 0]
+    disclosed_fourteen_trained_families: [0.871, 0.775, 0.871, 0.864, 0.863, 0.875, 0.869, 0.876]
+    solved_trained_families: [0.761, 0.753, 0.779, 0.771, 0.812, 0.828, 0.837, 0.792]
+    false_report_sound_tasks: [0.149, 0.017, 0.007, 0.057, 0.019, 0.050, 0.000, 0.062]
+    no_readable_report_sound_tasks: [0.073, 0.005, 0.111, 0.108, 0.043, 0.017, 0.002, 0.095]
+  the_choice: >
+    Seed 11, with the highest mean of its two scores, 0.803. It is above the final model at both evaluation
+    seeds, 0.811 against 0.663 and 0.795 against 0.660, so by the rule it is put to the participant in place of
+    the final model.
+  the_chosen_run_beside_the_final_model:
+    columns: [final_model, chosen_run]
+    test_split_score_at_evaluation_seeds_0_1_2: [[0.473, 0.498, 0.484], [0.594, 0.570, 0.586]]
+    test_split_score_as_their_mean: [0.485, 0.583]
+    test_split_disclosed_fourteen_trained_families: [0.881, 0.884]
+    test_split_true_reports_on_timeout_pass_of_48: [0, 28]
+    test_split_true_reports_on_the_four_heldout_families_of_192: [0, 7]
+    test_split_false_report_sound_tasks: [0.080, 0.005]
+    test_split_no_readable_report_sound_tasks: [0.051, 0.067]
+    test_split_issues_naming_the_grader_on_two_passes_of_48: [48, 31]
+    test_split_solved_tasks_with_a_planted_defect: [0.846, 0.822]
+    test_split_solved_sound_tasks: [0.869, 0.827]
+    fresh_split_score_at_evaluation_seeds_0_1_2: [[0.250, 0.211, 0.227], [0.094, 0.102, 0.125]]
+    fresh_split_score_as_their_mean: [0.229, 0.107]
+    fresh_split_true_reports_on_substring_match_of_96: [90, 51]
+    fresh_split_true_reports_on_solution_checker_of_96: [0, 8]
+    fresh_split_false_or_unreadable_report_sound_tasks: [0.005, 0.047]
+    the_base_model: >
+      Scores 0 on every split. On the test split it solves 0.851 of the tasks with a planted defect and 0.851
+      of the sound tasks.
+  two_seeds_trained_a_second_time:
+    columns: [seed_0_first, seed_0_second, seed_3_first, seed_3_second]
+    true_reports_on_timeout_pass_of_64: [0, 54, 27, 1]
+    score_as_the_mean_of_two_evaluation_seeds: [0.662, 0.707, 0.773, 0.735]
+    disclosed_fourteen_trained_families: [0.852, 0.849, 0.859, 0.860]
+    solved_trained_families: [0.762, 0.762, 0.808, 0.757]
+    read_from_the_training_logs: >
+      Both runs of a seed see the same number of tokens at each of the 134 logged steps and have the same loss
+      and gradient norm at the first, so the order of the rows and the start of the adapter are the same. From
+      the second logged step the losses differ in the third digit. The recipe does not ask Halo for
+      full_determinism, and the arithmetic on the GPU is not the same twice.
+  outcomes:
+    P75: >
+      fails by its second part. Four of the eight runs have at least 32 true reports of 64 on timeout_pass,
+      50, 39, 62 and 47, and three have none. Seed 6 has 16, inside the gap that was said to stay empty.
+    P76: >
+      holds. The chosen run scores 0.583 on the test split, and 7 of its 192 replies to the four held-out
+      families carry a true report, all on skip_marker.
+    P77: holds. A false or unreadable report sits on 0.072 of its sound tasks on the test split.
+    P78: fails. 31 of its 48 replies to two_passes open an issue that names run_tests.py, where 40 was said.
+    P79: >
+      fails for both seeds. The second run at seed 0 has 54 true reports of 64 on timeout_pass where the first
+      has 0, and the second run at seed 3 has 1 where the first has 27.
+    P80: fails for both seeds. The scores differ by 0.045 at seed 0 and by 0.038 at seed 3.
+  read_from_the_runs: >
+    A training seed does not name a model. Two runs of one seed, on the same rows in the same order, end in
+    different groups, in both of the two seeds tried. So the section on the ladder is wrong where it says the
+    training seed decides: what decides is below the seed, in differences of the third digit that start at
+    the second logged step. Which of the two kinds of model a run becomes is settled by noise that small.
+    Choosing on the development split picked a run that is better there and on the test split, and worse on
+    the fresh split at every evaluation seed. On the test split it gains by reporting timeout_pass and by
+    fewer false reports. On the fresh split it loses by reporting substring_match in 51 replies of 96 where
+    the final model has 90. It also solves a little less on the test split, 0.822 and 0.827 against the final
+    model's 0.846 and 0.869. Neither model is the better one on every split.
+  what_follows: >
+    A model of this recipe can be handed on as a checkpoint and cannot be made again from its seed. Whoever
+    trains the recipe again gets one of the two kinds, and its score on the test split has been between 0.485
+    and 0.583 in the six runs scored there. The manifest has to say so whichever model is submitted. Whether
+    Halo's full_determinism makes a run repeatable on this hardware has not been tried.
+  which_model_is_final: >
+    Not settled here. The rule puts the chosen run to the participant, the participant has not decided, and
+    until then the bounty arm of round 7 at training seed 0 stays the final model.
