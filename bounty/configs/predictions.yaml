@@ -1203,3 +1203,16 @@ after_the_follow_up_runs:
     the public Halo image, on an export of commit 58ed57d6 with no untracked file and with the checkpoint taken
     from the Hub repository. At seed 0 it scored 528 tasks and returned the stored report number for number,
     score 0.4733.
+
+# Added on 2026-12-04, minutes after the section above. Nothing above is edited.
+the_task_files_of_the_follow_up_runs:
+  fresh_split: >
+    Each of the 11 jobs on the fresh split built the same 256 tasks, sha256
+    b37e5716bafdf6a38d5787402cb5efe81c14ff9f669d1cbc46efde2361825ad3.
+  development_split: >
+    Each of the 7 jobs on the development split built the 400 tasks the final model was scored on in round 7,
+    sha256 9559255889c6fe74725d1b74c1b6db79b1ba8b67c90dbb47a843c2fa52ce254c.
+  what_follows_for_the_fresh_families: >
+    stripped_asserts stays in the code as it was measured, second defect included, so these numbers can be
+    measured again. A family that keeps the removed asserts as its one defect gets a new name, and new families
+    are tried against a solution that prints what the grader waits for before they are used.
