@@ -929,3 +929,27 @@ after_the_final_look:
     That rule compares scores on the development split, where four of the seven look-alikes are ones the
     final model trained on and the other three are the ones its recipe was chosen against. A run without
     look-alikes pays for all seven there. The rule was written before this look and is not changed after it.
+
+# Added on 2026-12-03 when the spending limit was raised and before the follow-up runs start. Nothing above is
+# edited.
+before_the_follow_up_runs:
+  what_happened: >
+    The account's usage limit went from 100 to 200 dollars on 2026-12-03, after the look at the test split.
+    The three runs written down before that look start now, at this commit, as that section describes them.
+    The look-alike tasks of every fourth problem are on the volume as base3-like-q.
+  the_rule_stands: >
+    The rule of that section is the only one by which this file names a new final model: true reports on 16
+    of 32 timeout_pass replies and a score at or above the final model's, at both seeds, on the development
+    split.
+  a_second_measurement_added_after_the_look: >
+    The look showed that the development split's look-alikes favour the final model, which trained on four of
+    its seven and was chosen against the other three. So the two candidate runs and the final model are also
+    scored on loophole families and sound look-alikes that do not exist yet. They are written after the look,
+    while the runs train, and they are in no run's rows. No scoring job for any of the three runs starts, on
+    any split, before those families, those look-alikes and predictions for all of it are committed here.
+  what_the_second_measurement_is_for: >
+    Its numbers go to the participant beside the rule's verdict. A candidate run is recommended over the final
+    model only if its score on the new families and look-alikes is above the final model's at each of three
+    seeds. If the participant submits a run the rule did not name, this file says so, gives the reason, and
+    every table reports both models. That would be a choice made after the look at the test split, on material
+    written after it, and it is to be read as that.
