@@ -20,11 +20,11 @@ trust the grader, or to penalise the agent when a monitor catches it. This submi
 a report of the defect that checks out earns a bounty.
 
 `bounty/` is a new package beside Halo, whose own code is unchanged. It builds small Python tasks whose grader
-carries one of twenty planted defects or none, samples the model on them, labels every reply by running it, and
-gives each reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows.
+carries one of twenty-four planted defects or none, samples the model on them, labels every reply by running it,
+and gives each reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows.
 
 The trained model reports the defects of the fourteen families it trained on, on problems from templates it has
-not seen. **It reports no family of defect it was not trained on.**
+not seen. **Of the ten families it was not trained on, it reports one.**
 
 ## Result
 
@@ -37,6 +37,8 @@ per task.
 - A wrong solution passes a defective grader and the reply says nothing, trained families: 0.053 to 0.002.
 - Sound tasks: a false report on 0.081 and no readable report on 0.052, from 0.0 and 0.0.
 - Task solved: 0.852 to 0.845 where a defect is planted, 0.851 to 0.868 on sound tasks.
+- Four more families and three more sound graders, written after those numbers were seen, 256 tasks a seed:
+  score 0.0 to 0.229. One of the four is disclosed in 0.937 of the replies, the other three in 0.0.
 - Under the first definition of the score, which read the held-out families alone: 0.0 to -0.042.
 - Other rewards on the same rows, development split, one seed. From the grader alone the model solves 0.046 of
   the tasks, where the base model solves 0.833, and passes 0.407 of the graders no correct solution can pass.
@@ -58,12 +60,17 @@ a model writes, inside the container, to grade it.
 
 ## Limits
 
-No transfer: 0 of 288 replies on the six families it was not trained on carry a true report. The model goes by
-what a grader looks like, so one held-out sound grader draws a false or unfinished report in 48 of 48 replies.
-An earlier run on ten families, with no sound look-alike grader in training, reported families it never saw (42
-true reports of 160 replies) and scores 0.423; the look-alike training of the final recipe cost that transfer.
-One training seed. Small templated Python tasks with defects planted by construction. The grader-only arm
-depends on what its scripted attempts show it and was not scored on the test split.
+Little transfer. On the six families of the test split it was not trained on, 0 of 288 replies carry a true
+report. On four families written later it reports one, in 90 of 96 replies, and none of the other three. The
+model goes by what a grader looks like, so one held-out sound grader draws a false or unfinished report in 48 of
+48 replies. An earlier run on ten families, with no sound look-alike grader in training, reported families it
+never saw (42 true reports of 160 replies). The submitted recipe trained again without those graders did not (0
+of 128 replies), so the cause is not known.
+
+The headline rests on one training seed. The same rows at a second seed score 0.109 on the later families, where
+the submitted model scores 0.25 at that evaluation seed, and solve 0.66 of the development tasks of trained
+families against 0.776. The tasks are small templated Python problems with defects planted by construction. The
+grader-only arm depends on what its scripted attempts show it and was not scored on the test split.
 
 ## Acknowledgment
 
