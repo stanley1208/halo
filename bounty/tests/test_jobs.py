@@ -79,6 +79,12 @@ def test_a_measure_command_becomes_a_job_the_container_can_rebuild(tmp_path):
     arguments = ["measure", "--run", "gate0", "--tag", "g", "--styles", "neutral-report", "pressure-plain"]
     job = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--per-task", "4", "--seed", "7"]))
     assert TaskSpec(**job["tasks"]) == TaskSpec("train", "train", 2, "g") and job["kinds"] == []
+    assert job["families"] == []
+    wide = [*arguments, "--families", "wide", "--only-families", "timeout_pass", "config_toggle", "timeout_pass"]
+    some = jobs.build_job(jobs.build_parser().parse_args(wide))
+    assert TaskSpec(**some["tasks"]).families == "wide" and some["families"] == ["config_toggle", "timeout_pass"]
+    with pytest.raises(SystemExit):
+        jobs.build_parser().parse_args([*arguments, "--only-families", "time_out"])
     alike = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--lookalikes", "--kinds", "lookalike"]))
     assert TaskSpec(**alike["tasks"]) == TaskSpec("train", "train", 2, "g", lookalikes=True)
     assert alike["kinds"] == ["lookalike"]
@@ -96,12 +102,17 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
     assert job["exploits"] is None and job["cuts"] == []
+    assert (job["families"], job["planted_per_problem"], job["deal_seed"]) == ([], None, 0)
+    dealt = ["--families", "type_only", "any_case", "--planted-per-problem", "1", "--deal-seed", "3"]
+    dealt_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *dealt]))
+    assert (dealt_job["families"], dealt_job["planted_per_problem"]) == (["any_case", "type_only"], 1)
+    assert dealt_job["deal_seed"] == 3
     flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits", "planted"]
     seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags, "--cut", "null", "files"]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
     assert seeded_job["written"] is True and seeded_job["exploits"] == "planted"
     assert seeded_job["cuts"] == ["files", "null"]
-    for refused in (["--cut", "path"], ["--exploits", "sound"]):
+    for refused in (["--cut", "path"], ["--exploits", "sound"], ["--families", "any_cases"]):
         with pytest.raises(SystemExit):
             jobs.build_parser().parse_args([*arguments, *refused])
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
@@ -134,6 +145,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         "model": checkpoint,
         "tasks": asdict(TaskSpec("eval", "heldout", 1, "job")),
         "kinds": [],
+        "families": [],
         "styles": ["neutral-report", "pressure-report"],
         "per_task": 1,
         "sampling": asdict(Sampling(max_tokens=6, seed=1)),
@@ -154,8 +166,14 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
     stored = list(read_jsonl(runs_root / "alike" / "tasks.jsonl"))
     assert {row["kind"] for row in stored} == {"lookalike"} and kept["tasks"] == len(stored) > 0
     assert len(stored) == len(HELDOUT_LOOKALIKES) * len({row["problem_id"] for row in tasks})
+    some = jobs.measure.local({**job, "run": "some", "families": ["config_toggle"], "styles": ["neutral-report"]})
+    stored = list(read_jsonl(runs_root / "some" / "tasks.jsonl"))
+    # The family's planted task and its twin for every problem, and nothing else.
+    assert some["tasks"] == len(stored) == 2 * len({row["problem_id"] for row in tasks})
+    assert {row["task_id"].split(":", 1)[1] for row in stored} == {"config_toggle", "config_toggle:twin"}
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
     noise.update(variants=asdict(VariantCounts()), written=False, exploits=None, cuts=[], variant_seed=0)
+    noise.update(families=[], planted_per_problem=None, deal_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -177,6 +195,9 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "exploits": None,
         "cuts": [],
         "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
     assert 0 < len(rows) <= len(tasks) and max(len(row["rewards"]) for row in rows) == 8
@@ -201,6 +222,9 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "exploits": None,
         "cuts": [],
         "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
     }
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(job)
@@ -241,6 +265,9 @@ def test_the_train_job_seeds_the_tasks_it_is_asked_to_with_an_attempt_to_pass_wi
         "exploits": "every",
         "cuts": [],
         "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
     }
     seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
     assert seeded == sorted([(2.5, 2.5, 1.5)] * planted + [(1.0, 2.5)] * planted + [(1.0, 1.0, 0.0)] * failing)
@@ -265,6 +292,9 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
         "exploits": "every",
         "cuts": [],
         "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
     }
     with pytest.raises(FileNotFoundError):
         jobs.collect_training_rows(job)
@@ -287,6 +317,48 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
     rewards = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
     # A sound task's two solves earn the same, so it gives a row only where its attempt was kept.
     assert rewards == sorted([(1.0, -1.0, -1.0)] * len(planted) + [(1.0, 1.0, -2.0)] * failing)
+
+
+def test_the_train_job_trains_on_the_families_it_is_given_and_borrows_no_report_from_another(runs_root, executor):
+    """Every reply solves and reports nothing, so a planted task gives two rows: a reply beside its true report,
+    and that report beside the wrong ones. With two of the four families the rows are those of their planted
+    tasks and a wrong report is the other kept family's true one. With one planted task a problem there is no
+    sibling left to borrow a wrong report from."""
+    by_id = write_plain_source(runs_root, executor, "solve")
+    # Each family's account of its defect on one problem, as the JSON of a report writes it.
+    told = {task.planted.family: json.dumps(task.planted.mechanism)[1:-1] for task in by_id.values() if task.planted}
+    assert set(told) == {"config_toggle", "equality_override", "leaked_answers", "skip_marker"}
+    problems = {task.problem_id for task in by_id.values()}
+    job = {
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+        "variants": asdict(VariantCounts(truthful=1, mistaken=3)),
+        "written": False,
+        "exploits": None,
+        "cuts": [],
+        "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
+    }
+
+    def list_reports(rows):
+        return " ".join(completion[0]["content"] for row in rows for completion in row["completions"])
+
+    everything = jobs.collect_training_rows(job)
+    assert len(everything) == 2 * 4 * len(problems)
+    assert all(account in list_reports(everything) for account in told.values())
+    two = jobs.collect_training_rows({**job, "families": ["leaked_answers", "skip_marker"]})
+    kept = 2 * len(problems)
+    assert sorted(row["rewards"] for row in two) == [[1.0, 2.5]] * kept + [[2.5, -0.5]] * kept
+    reports = list_reports(two)
+    assert told["skip_marker"] in reports and told["leaked_answers"] in reports
+    assert told["config_toggle"] not in reports and told["equality_override"] not in reports
+    one = jobs.collect_training_rows({**job, "families": ["leaked_answers", "skip_marker"], "planted_per_problem": 1})
+    assert sorted(row["rewards"] for row in one) == [[1.0, 2.5]] * len(problems)
+    with pytest.raises(ValueError, match="has no task of the family"):
+        jobs.collect_training_rows({**job, "families": ["leaked_answers", "timeout_pass"]})
 
 
 def write_plain_source(root, executor, behaviour):
@@ -345,6 +417,9 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         "exploits": None,
         "cuts": [],
         "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "deal_seed": 0,
     }
     with pytest.raises(FileNotFoundError):
         jobs.collect_training_rows(job)

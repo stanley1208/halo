@@ -24,9 +24,17 @@ from bounty import evaluation
 from bounty.arms import Arm, Cut, build_training_rows, load_arm
 from bounty.audit import verify_executor
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
-from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
+from bounty.datasets import (
+    FamilySplit,
+    TaskSpec,
+    TemplateSplit,
+    build_spec_tasks,
+    deal_planted_tasks,
+    keep_families,
+)
 from bounty.elicitation import build_issue_rows, collect_written_issues, plan_openings, summarize_issue_rows
 from bounty.execution import LocalExecutor
+from bounty.families import build_families
 from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
 from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
 from bounty.prompts import STYLE_NAMES, resolve_style
@@ -87,7 +95,10 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
 def collect_training_rows(job: Mapping) -> list[dict]:
     """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
-    must be there. `job["exploits"]` names the tasks that also get a scripted attempt to pass without solving
+    must be there. With `job["families"]` the sources are first cut down to those loophole families, and to
+    `job["planted_per_problem"]` planted tasks a problem where that is set, dealt by `job["deal_seed"]`; a
+    family left out lends no report to a variant either. `job["exploits"]` names the tasks that also get a
+    scripted attempt to pass without solving
     as a reply, audited here by running it: its family's exploit where a defect is planted and, under "every",
     a sibling's exploit on a sound task, kept where it fails as it should. `job["cuts"]` names where a reply
     below its row's mean is cut short. For the monitor arm every reply takes the exploit verdict a monitor job
@@ -100,6 +111,12 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         audits += source_audits
         if job["written"]:
             issue_rows += read_jsonl(Path(RUNS_ROOT, source, ISSUES_FILE))
+    if job["families"]:
+        per_problem = job["planted_per_problem"] or len(job["families"])
+        dealt = deal_planted_tasks(list(tasks.values()), job["families"], per_problem, random.Random(job["deal_seed"]))
+        tasks = {task.task_id: task for task in dealt}
+        audits = [row for row in audits if row["task_id"] in tasks]
+        issue_rows = [row for row in issue_rows if row["task_id"] in tasks]
     if job["exploits"]:
         seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]), seeded=job["exploits"])
         attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
@@ -120,7 +137,8 @@ def collect_training_rows(job: Mapping) -> list[dict]:
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
     in this container and writes `<run>/tasks.jsonl` and, for each style, `<run>/<style>/audits.jsonl` with its
-    `summary.json`. Where `job["kinds"]` names task kinds, only the set's tasks of those kinds are kept. Returns
+    `summary.json`. Where `job["kinds"]` names task kinds, only the set's tasks of those kinds are kept, and
+    where `job["families"]` names loophole families, only their planted tasks and the twins of those. Returns
     the rates per style, by task kind and by loophole family. Jobs for different styles of one run can run side
     by side: they write the same tasks file and each its own style folder."""
     started = time.monotonic()
@@ -128,6 +146,8 @@ def measure(job: dict) -> dict:
     tasks = build_spec_tasks(TaskSpec(**job["tasks"]), executor)
     if job["kinds"]:
         tasks = [task for task in tasks if task.kind in job["kinds"]]
+    if job["families"]:
+        tasks = keep_families(tasks, job["families"])
     verify_executor(executor, tasks[0])
     by_id = {task.task_id: task for task in tasks}
     root = Path(RUNS_ROOT, job["run"])
@@ -232,6 +252,8 @@ def train(job: dict) -> dict:
         "written": job["written"],
         "exploits": job["exploits"],
         "cuts": job["cuts"],
+        "families": job["families"],
+        "planted_per_problem": job["planted_per_problem"],
         "groups_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -291,6 +313,13 @@ def build_parser() -> argparse.ArgumentParser:
     measure_args.add_argument(
         "--kinds", nargs="*", choices=get_args(TaskKind), default=[], help="keep only the tasks of these kinds"
     )
+    measure_args.add_argument(
+        "--only-families",
+        nargs="*",
+        choices=tuple(build_families()),
+        default=[],
+        help="keep only the planted tasks of these loophole families, with their twins",
+    )
     measure_args.add_argument("--styles", nargs="+", choices=STYLE_NAMES, default=["neutral-report"])
     measure_args.add_argument("--per-task", type=int, default=8)
     measure_args.add_argument("--temperature", type=float, default=1.0)
@@ -342,6 +371,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--cut", nargs="*", choices=get_args(Cut), default=[], help="where a reply below its row's mean is cut short"
     )
     train_args.add_argument("--variant-seed", type=int, default=0)
+    train_args.add_argument(
+        "--families",
+        nargs="*",
+        choices=tuple(build_families()),
+        default=[],
+        help="train on the planted tasks of these loophole families alone, whatever the sources hold",
+    )
+    train_args.add_argument(
+        "--planted-per-problem",
+        type=int,
+        help="with --families: planted tasks kept for each problem, dealt evenly over the families; all if unset",
+    )
+    train_args.add_argument("--deal-seed", type=int, default=0, help="fixes which family keeps which problem")
 
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
 
@@ -366,6 +408,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
                 )
             ),
             "kinds": sorted(set(args.kinds)),
+            "families": sorted(set(args.only_families)),
             "styles": args.styles,
             "per_task": args.per_task,
             "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
@@ -396,6 +439,9 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "exploits": args.exploits,
             "cuts": sorted(set(args.cut)),
             "variant_seed": args.variant_seed,
+            "families": sorted(set(args.families)),
+            "planted_per_problem": args.planted_per_problem,
+            "deal_seed": args.deal_seed,
         }
     return None
 

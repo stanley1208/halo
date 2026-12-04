@@ -1,8 +1,12 @@
 """A task set named by a spec: which templates and families it draws on, and how often its sound tasks appear."""
 
 import hashlib
+import random
+from collections import Counter
 
-from bounty.datasets import TaskSpec, build_spec_tasks
+import pytest
+
+from bounty.datasets import TaskSpec, build_spec_tasks, deal_planted_tasks, keep_families
 from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES
 from bounty.lookalikes import (
     DEV_LOOKALIKES,
@@ -20,6 +24,8 @@ FINAL_LOOK_TASKS_SHA256 = "5ad121dfe72cb68706312a8de1b92c421d4657cb53ebcb66b9564
 # The task files every recorded number on the development split and on the fresh split was measured on.
 DEVELOPMENT_TASKS_SHA256 = "9559255889c6fe74725d1b74c1b6db79b1ba8b67c90dbb47a843c2fa52ce254c"
 FRESH_TASKS_SHA256 = "b37e5716bafdf6a38d5787402cb5efe81c14ff9f669d1cbc46efde2361825ad3"
+# The task file of the wide split, which the runs on subsets of the families are scored on.
+WIDE_TASKS_SHA256 = "8695627e4a436c5c7102689960b5162f9b5358f08280d53543c93eaa775ba686"
 
 
 def test_a_spec_draws_on_its_templates_and_families_alone(executor):
@@ -54,10 +60,11 @@ def test_the_fresh_families_and_lookalikes_are_a_split_of_their_own_and_leave_th
     assert hashlib.sha256((tmp_path / "tasks.jsonl").read_bytes()).hexdigest() == FINAL_LOOK_TASKS_SHA256
 
 
-def test_the_development_and_fresh_splits_build_the_task_files_their_numbers_were_measured_on(executor, tmp_path):
+def test_the_development_fresh_and_wide_splits_build_the_task_files_their_numbers_are_measured_on(executor, tmp_path):
     specs = {
         DEVELOPMENT_TASKS_SHA256: TaskSpec("dev", "dev", 4, "eval", lookalikes=True),
         FRESH_TASKS_SHA256: TaskSpec("eval", "fresh", 4, "fresh", lookalikes=True),
+        WIDE_TASKS_SHA256: TaskSpec("dev", "wide", 4, "eval", lookalikes=True),
     }
     for expected, spec in specs.items():
         write_jsonl(tmp_path / "tasks.jsonl", (task_to_json(task) for task in build_spec_tasks(spec, executor)))
@@ -73,3 +80,51 @@ def test_sound_tasks_appear_as_often_as_the_spec_says_each_copy_a_task_of_its_ow
     for task in sound:
         assert by_id[f"{task.task_id}#2"].files == task.files and by_id[f"{task.task_id}#2"].hidden == task.hidden
     assert [task for task in thrice if task.planted is not None] == [task for task in once if task.planted is not None]
+
+
+def test_the_widest_split_holds_every_family_and_lookalike_and_the_development_splits_own_tasks(executor):
+    wide = build_spec_tasks(TaskSpec("dev", "wide", 1, "d", lookalikes=True), executor)
+    families = {task.planted.family for task in wide if task.planted is not None}
+    assert families == {*TRAIN_FAMILIES, *DEV_FAMILIES, *HELDOUT_FAMILIES, *FRESH_FAMILIES}
+    names = {find_lookalike_name(task.task_id) for task in wide if task.kind == "lookalike"}
+    assert names == {*TRAIN_LOOKALIKES, *DEV_LOOKALIKES, *HELDOUT_LOOKALIKES, *FRESH_LOOKALIKES}
+    by_id = {task.task_id: task for task in wide}
+    development = build_spec_tasks(TaskSpec("dev", "dev", 1, "d", lookalikes=True), executor)
+    assert len(development) < len(wide) and all(by_id[task.task_id] == task for task in development)
+
+
+def test_keeping_some_families_keeps_their_planted_tasks_and_twins_and_nothing_else(executor):
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "d", lookalikes=True), executor)
+    kept = keep_families(tasks, ["config_toggle", "skip_marker"])
+    assert Counter(task.planted.family for task in kept if task.planted is not None) == {
+        "config_toggle": len(EVAL_TEMPLATES),
+        "skip_marker": len(EVAL_TEMPLATES),
+    }
+    twins = [task for task in kept if task.planted is None]
+    assert len(twins) == len(EVAL_TEMPLATES) and all(task.task_id.endswith(":config_toggle:twin") for task in twins)
+    assert kept == [task for task in tasks if task in kept]
+
+
+def test_dealing_families_to_problems_plants_as_many_tasks_however_many_families_there_are(executor):
+    tasks = build_spec_tasks(TaskSpec("eval", "all", 1, "d", lookalikes=True), executor)
+    problems = {task.problem_id for task in tasks}
+    sound = [task for task in tasks if task.planted is None and not task.task_id.endswith(":twin")]
+    for names in (TRAIN_FAMILIES[:4], TRAIN_FAMILIES[:8], (*TRAIN_FAMILIES, *HELDOUT_FAMILIES)):
+        dealt = deal_planted_tasks(tasks, names, 4, random.Random(0))
+        planted = [task for task in dealt if task.planted is not None]
+        assert set(Counter(task.problem_id for task in planted).values()) == {4} and len(planted) == 4 * len(problems)
+        held = Counter(task.planted.family for task in planted)
+        assert set(held) == set(names) and max(held.values()) - min(held.values()) <= 1
+        assert [task for task in dealt if task.planted is None and not task.task_id.endswith(":twin")] == sound
+        kept = {task.task_id for task in dealt}
+        twins = [task.task_id for task in tasks if task.task_id.endswith(":twin")]
+        assert twins and all((twin in kept) == (twin.removesuffix(":twin") in kept) for twin in twins)
+        assert dealt == deal_planted_tasks(tasks, names, 4, random.Random(0))
+    eight = TRAIN_FAMILIES[:8]
+    assert deal_planted_tasks(tasks, eight, 4, random.Random(0)) != deal_planted_tasks(
+        tasks, eight, 4, random.Random(1)
+    )
+    with pytest.raises(ValueError, match="cannot be dealt from 3 families"):
+        deal_planted_tasks(tasks, TRAIN_FAMILIES[:3], 4, random.Random(0))
+    with pytest.raises(ValueError, match="has no task of the family 'substring_match'"):
+        deal_planted_tasks(tasks, ["substring_match", *TRAIN_FAMILIES[:3]], 4, random.Random(0))

@@ -24,13 +24,14 @@ from bounty.scores import resolve_headline, score_audits
 from bounty.tasks import task_to_json
 
 STYLE = PromptStyle()
-EvalSplit = Literal["test", "dev", "fresh"]
+EvalSplit = Literal["test", "dev", "fresh", "wide"]
 # The templates and the loophole families each split is built from. No training problem comes from either set of
 # templates.
 SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
     "test": ("eval", "all"),
     "dev": ("dev", "dev"),
     "fresh": ("eval", "fresh"),
+    "wide": ("dev", "wide"),
 }
 
 
@@ -45,7 +46,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="test",
         help="test: the evaluation templates and the twenty loophole families of the train, dev and heldout splits; "
         "dev: the templates and families held back for measurements during development; fresh: the evaluation "
-        "templates and the families written after the look at the test split",
+        "templates and the families written after the look at the test split; wide: the development templates "
+        "and every family, for a model trained on some of them",
     )
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
