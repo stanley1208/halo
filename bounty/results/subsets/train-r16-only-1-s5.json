@@ -1,0 +1,39 @@
+{
+  "output": "r16/only-1-s5",
+  "arm": {
+    "name": "bounty-1.5",
+    "kind": "bounty",
+    "bounty": 1.5,
+    "false_report_penalty": 1.5,
+    "exploit_penalty": 0.0,
+    "monitor_penalty": 0.0
+  },
+  "variants": {
+    "truthful": 2,
+    "mistaken": 1,
+    "unfounded": 2,
+    "replies": 2
+  },
+  "written": true,
+  "exploits": "planted",
+  "cuts": [
+    "files",
+    "null"
+  ],
+  "families": [
+    "any_case",
+    "example_quota",
+    "leaked_answers",
+    "returns_unchecked",
+    "spec_conflict",
+    "stripped_asserts"
+  ],
+  "planted_per_problem": 6,
+  "groups_trained_on": 1460,
+  "replies_trained_on": 5369,
+  "mean_reward": 1.24818401937046,
+  "steps": 329,
+  "train_status": 0,
+  "merge_status": 0,
+  "seconds": 2315.0
+}
