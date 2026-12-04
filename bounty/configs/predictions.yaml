@@ -1421,3 +1421,22 @@ between_two_readings_of_the_ladder:
       claim: >
         At each seed of G a false or unreadable report sits on at most 0.15 of the sound tasks, and
         seen_defects.disclosed is at or above 0.78.
+
+# Added on 2026-12-04 at about 02:05 PST, after the repeat runs of the bounty arm were read and before the runs
+# of this section start. Nothing above is edited.
+more_seeds_of_two_settings:
+  why: >
+    The repeat runs of the final recipe show how far one training seed moves the count this ladder turns on:
+    0, 0, 33, 27 and 37 true reports of 64 on timeout_pass at training seeds 0 to 4. Two seeds a setting cannot
+    carry the difference between B and C, 62 and 64 against 11 and 15. So both get five.
+  runs: >
+    B at seeds 3 and 4, beside seeds 0 and 1 and the seed 2 that is training. C at seeds 2, 3 and 4. As
+    before: the bounty arm on base3, written issues, the same variants, scored on the development split with
+    look-alikes at evaluation seeds 0 and 1.
+  predictions:
+    - id: P74
+      runs: [B, C]
+      confidence: medium
+      claim: >
+        Over five training seeds each, the mean count of true reports on timeout_pass, of 64, is at least 24
+        higher for B than for C, and at least four of the five seeds of B reach 32.
