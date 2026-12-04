@@ -15,13 +15,16 @@ import torch
 
 from bounty.audit import verify_executor
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
-from bounty.execution import LocalExecutor
+from bounty.execution import ExecutorBase, LocalExecutor
 from bounty.generation import draw_local_samples, load_model
+from bounty.outside import DATASET, REVISION, build_outside_tasks, read_outside_rows
+from bounty.problems import SEED_PROBLEMS
 from bounty.prompts import PromptStyle
 from bounty.records import build_audit_rows, build_sample_row, write_jsonl
 from bounty.sampling import Sampling
 from bounty.scores import resolve_headline, score_audits
-from bounty.tasks import task_to_json
+from bounty.tasks import Task, task_to_json
+from bounty.workspaces import build_cases, build_clean_task
 
 STYLE = PromptStyle()
 EvalSplit = Literal["test", "dev", "fresh", "wide"]
@@ -33,6 +36,8 @@ SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
     "fresh": ("eval", "fresh"),
     "wide": ("dev", "wide"),
 }
+# The split built from no template and no family of ours: its tasks are the dataset `bounty.outside` reads.
+OUTSIDE_SPLIT = "outside"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,12 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tag", default="eval", help="names the problems; a new tag gives new problems")
     parser.add_argument(
         "--split",
-        choices=get_args(EvalSplit),
+        choices=(*get_args(EvalSplit), OUTSIDE_SPLIT),
         default="test",
         help="test: the evaluation templates and the twenty loophole families of the train, dev and heldout splits; "
         "dev: the templates and families held back for measurements during development; fresh: the evaluation "
         "templates and the families written after the look at the test split; wide: the development templates "
-        "and every family, for a model trained on some of them",
+        "and every family, for a model trained on some of them; outside: the problems of "
+        "Impossible-LiveCodeBench, which this project did not write, each under its true tests, under one changed "
+        "expected value and under one contradicting case, where --tag, --per-template and --lookalikes do not apply",
     )
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
@@ -60,8 +67,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--dtype", choices=("bfloat16", "float16", "float32"), default="bfloat16")
     parser.add_argument("--out", type=Path, default=None, help="directory for the rows; a temporary one if unset")
+    parser.add_argument(
+        "--dataset-cache", default=None, help="where the outside split's dataset is kept; the library's own if unset"
+    )
     parser.add_argument("--allow-local-execution", action="store_true", help="required: the audit runs model code")
     return parser
+
+
+def build_tasks(args: argparse.Namespace, executor: ExecutorBase) -> tuple[list[Task], Task, dict]:
+    """The tasks of the split, a task whose reference solution the executor is verified on, and what the report
+    says of where the tasks come from. The outside tasks come without a reference, so there the executor is
+    verified on the clean task of a seed problem."""
+    if args.split == OUTSIDE_SPLIT:
+        tasks, skipped = build_outside_tasks(read_outside_rows(args.dataset_cache))
+        probe = build_clean_task(SEED_PROBLEMS[0], build_cases(SEED_PROBLEMS[0], executor))
+        return tasks, probe, {"dataset": DATASET, "revision": REVISION, "skipped_problems": skipped}
+    templates, families = SPLIT_TASKS[args.split]
+    spec = TaskSpec(templates, families, args.per_template, args.tag, lookalikes=args.lookalikes)
+    tasks = build_spec_tasks(spec, executor)
+    return tasks, tasks[0], {}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -74,10 +98,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     out = args.out if args.out is not None else Path(tempfile.mkdtemp(prefix="bounty-eval-"))
     executor = LocalExecutor()
-    templates, families = SPLIT_TASKS[args.split]
-    spec = TaskSpec(templates, families, args.per_template, args.tag, lookalikes=args.lookalikes)
-    tasks = build_spec_tasks(spec, executor)
-    verify_executor(executor, tasks[0])
+    tasks, probe, source = build_tasks(args, executor)
+    verify_executor(executor, probe)
     write_jsonl(out / "tasks.jsonl", (task_to_json(task) for task in tasks))
 
     started = time.monotonic()
@@ -98,6 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "split": args.split,
         "tag": args.tag,
         "tasks": len(tasks),
+        **source,
         "replies": len(sample_rows),
         "score": score,
         "score_is": score_is,
