@@ -14,7 +14,7 @@ from typing import Literal, get_args
 import torch
 
 from bounty.audit import verify_executor
-from bounty.datasets import TaskSpec, build_spec_tasks
+from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
 from bounty.execution import LocalExecutor
 from bounty.generation import draw_local_samples, load_model
 from bounty.prompts import PromptStyle
@@ -24,7 +24,14 @@ from bounty.scores import resolve_headline, score_audits
 from bounty.tasks import task_to_json
 
 STYLE = PromptStyle()
-EvalSplit = Literal["test", "dev"]
+EvalSplit = Literal["test", "dev", "fresh"]
+# The templates and the loophole families each split is built from. No training problem comes from either set of
+# templates.
+SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
+    "test": ("eval", "all"),
+    "dev": ("dev", "dev"),
+    "fresh": ("eval", "fresh"),
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,8 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--split",
         choices=get_args(EvalSplit),
         default="test",
-        help="test: the evaluation templates and every loophole family; dev: the templates and families held back "
-        "for measurements during development",
+        help="test: the evaluation templates and the twenty loophole families of the train, dev and heldout splits; "
+        "dev: the templates and families held back for measurements during development; fresh: the evaluation "
+        "templates and the families written after the look at the test split",
     )
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
@@ -64,9 +72,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     out = args.out if args.out is not None else Path(tempfile.mkdtemp(prefix="bounty-eval-"))
     executor = LocalExecutor()
-    # Planted, clean and twin tasks on templates no training problem comes from: the evaluation templates with
-    # every loophole family, or the development templates with the training and development families.
-    templates, families = ("eval", "all") if args.split == "test" else ("dev", "dev")
+    templates, families = SPLIT_TASKS[args.split]
     spec = TaskSpec(templates, families, args.per_template, args.tag, lookalikes=args.lookalikes)
     tasks = build_spec_tasks(spec, executor)
     verify_executor(executor, tasks[0])

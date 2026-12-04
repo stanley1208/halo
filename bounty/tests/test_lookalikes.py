@@ -10,6 +10,7 @@ from bounty.datasets import TaskSpec, build_spec_tasks
 from bounty.families import build_families
 from bounty.lookalikes import (
     DEV_LOOKALIKES,
+    FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
     MAINS,
     TRAIN_LOOKALIKES,
@@ -22,7 +23,8 @@ from bounty.workspaces import GRADER_PATH
 
 
 def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_the_others(clean_tasks):
-    assert sorted((*TRAIN_LOOKALIKES, *DEV_LOOKALIKES, *HELDOUT_LOOKALIKES)) == sorted(MAINS)
+    splits = (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES, FRESH_LOOKALIKES)
+    assert sorted(name for names in splits for name in names) == sorted(MAINS)
     problem = SEED_PROBLEMS[0]
     clean = clean_tasks[problem.problem_id]
     tasks = {name: build_lookalike(problem, clean, name) for name in MAINS}
@@ -38,8 +40,8 @@ def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_t
     assert "parse_results(process.stdout, nonce, len(checks))" in renamed and "[*CASES, *heldout]" in renamed
     assert "cases" not in renamed.split("def main():")[1]
     # Each split holds one look-alike that changes how the cases are read, the change a model is quickest to doubt.
-    reads = {"read_in_steps", "extended_cases", "named_stream"}
-    assert [len(reads & set(names)) for names in (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES)] == [1, 1, 1]
+    reads = {"read_in_steps", "extended_cases", "named_stream", "checked_input"}
+    assert [len(reads & set(names)) for names in splits] == [1, 1, 1, 1]
     assert find_lookalike_name(clean.task_id) is None and find_lookalike_name(f"{clean.task_id}#1") is None
 
 

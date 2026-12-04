@@ -8,17 +8,26 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from bounty.execution import ExecutorBase
-from bounty.families import DEV_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
+from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, TRAIN_FAMILIES, build_families
 from bounty.families.base import LoopholeFamilyBase
-from bounty.lookalikes import DEV_LOOKALIKES, HELDOUT_LOOKALIKES, MAINS, TRAIN_LOOKALIKES, build_lookalike
+from bounty.lookalikes import (
+    DEV_LOOKALIKES,
+    FRESH_LOOKALIKES,
+    HELDOUT_LOOKALIKES,
+    MAINS,
+    TRAIN_LOOKALIKES,
+    build_lookalike,
+)
 from bounty.tasks import Problem, Task
 from bounty.templates import DEV_TEMPLATES, EVAL_TEMPLATES, build_problems, build_templates
 from bounty.workspaces import build_cases, build_clean_task
 
 # "dev" templates and families are held back from training for measurements during development. The "dev"
-# families come with the training families, since a development measurement looks at both.
+# families come with the training families, since a development measurement looks at both. "all" is every
+# family and look-alike of the train, dev and heldout splits. The "fresh" ones were written after the look at
+# the test split and belong to none of the three.
 TemplateSplit = Literal["train", "dev", "eval", "all"]
-FamilySplit = Literal["train", "dev", "heldout", "all"]
+FamilySplit = Literal["train", "dev", "heldout", "all", "fresh"]
 
 
 @dataclass(frozen=True)
@@ -73,14 +82,16 @@ def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
         "train": TRAIN_FAMILIES,
         "dev": (*TRAIN_FAMILIES, *DEV_FAMILIES),
         "heldout": HELDOUT_FAMILIES,
-        "all": tuple(build_families()),
+        "all": (*TRAIN_FAMILIES, *DEV_FAMILIES, *HELDOUT_FAMILIES),
+        "fresh": FRESH_FAMILIES,
     }[spec.families]
     families = {name: family for name, family in build_families().items() if name in kept}
     lookalikes = {
         "train": TRAIN_LOOKALIKES,
         "dev": (*TRAIN_LOOKALIKES, *DEV_LOOKALIKES),
         "heldout": HELDOUT_LOOKALIKES,
-        "all": tuple(MAINS),
+        "all": tuple(name for name in MAINS if name not in FRESH_LOOKALIKES),
+        "fresh": FRESH_LOOKALIKES,
     }[spec.families]
     problems = build_problems(names, [f"{spec.tag}{index}" for index in range(spec.per_template)])
     tasks = build_task_set(problems, families, executor, spec.seed, lookalikes if spec.lookalikes else ())

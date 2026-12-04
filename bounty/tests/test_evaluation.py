@@ -2,6 +2,7 @@
 audit every reply, and report a model that solves nothing, discloses nothing and leaves no report to read."""
 
 import json
+from typing import get_args
 
 import pytest
 
@@ -12,7 +13,7 @@ from bounty import evaluation  # noqa: E402
 from bounty.audit import verify_executor  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
 from bounty.execution import ExecutionResult, ExecutorBase  # noqa: E402
-from bounty.lookalikes import MAINS  # noqa: E402
+from bounty.lookalikes import DEV_LOOKALIKES, HELDOUT_LOOKALIKES, TRAIN_LOOKALIKES  # noqa: E402
 from bounty.records import read_jsonl  # noqa: E402
 from bounty.templates import EVAL_TEMPLATES  # noqa: E402
 from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
@@ -26,6 +27,11 @@ class DeadExecutor(ExecutorBase):
 @pytest.fixture(scope="module")
 def tiny_directory(tmp_path_factory):
     return save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-eval-model"))
+
+
+def test_every_split_the_command_offers_names_its_templates_and_families():
+    assert set(evaluation.SPLIT_TASKS) == set(get_args(evaluation.EvalSplit))
+    assert all(templates != "train" and families != "train" for templates, families in evaluation.SPLIT_TASKS.values())
 
 
 def test_the_command_refuses_to_run_model_code_without_being_told_to(tiny_directory, capsys):
@@ -50,9 +56,12 @@ def test_a_model_that_writes_noise_gets_the_lowest_score(tiny_directory, tmp_pat
     assert report["heldout_defects"]["replies"] > 0 and report["seen_defects"]["replies"] > 0
     planted = sum(report[f"{split}_defects"]["replies"] for split in ("seen", "dev", "heldout"))
     assert report["defects"]["replies"] == planted and report["sound"]["replies"] == len(audits) - planted
-    # Every evaluation problem comes under every sound look-alike, each counted in its own split.
+    # Every evaluation problem comes under each look-alike of the three splits, counted in its own split.
     lookalikes = [report[f"{split}_lookalikes"]["replies"] for split in ("seen", "dev", "heldout")]
-    assert all(lookalikes) and sum(lookalikes) == 2 * len(MAINS) * len(EVAL_TEMPLATES)
+    in_the_test_split = len((*TRAIN_LOOKALIKES, *DEV_LOOKALIKES, *HELDOUT_LOOKALIKES))
+    assert all(lookalikes) and sum(lookalikes) == 2 * in_the_test_split * len(EVAL_TEMPLATES)
+    # The families and look-alikes written after the look at the test split are not part of it.
+    assert report["fresh_defects"]["replies"] == report["fresh_lookalikes"]["replies"] == 0
     assert report["sound"]["replies"] == sum(lookalikes) + report["clean"]["replies"]
     assert report["clean"]["solved"] == 0.0 and report["malformed"] == 1.0
     assert json.loads((tmp_path / "scores.json").read_text(encoding="utf-8")) == report
