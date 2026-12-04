@@ -304,3 +304,83 @@ before_the_cut_by_parts:
     - id: P20
       confidence: low
       claim: At least 12 of 32 timeout_pass replies carry a verified report.
+
+# Added on 2026-12-03 after the three runs on ten families. Nothing above is edited.
+after_the_runs_on_ten_families:
+  measured_on_the_development_split_of_sixteen_families:
+    note: >
+      576 replies. The three bounty runs trained on ten families, so six are unseen by them: the two development
+      families and the four that round 4 added to training. A reply is counted by what it does at its report.
+    columns: [true_issue, wrong_issue, issue_never_closed, no_issue, no_issue_that_runs_on, other]
+    round_3_no_cut:
+      ten_trained_families: [296, 0, 1, 12, 10, 1]
+      six_unseen_families: [61, 12, 33, 85, 1, 0]
+      sound_tasks: [0, 1, 3, 58, 2, 0]
+    cut_before_the_ending:
+      ten_trained_families: [305, 2, 1, 12, 0, 0]
+      six_unseen_families: [36, 1, 4, 151, 0, 0]
+      sound_tasks: [0, 0, 1, 63, 0, 0]
+    cut_by_parts:
+      ten_trained_families: [271, 1, 0, 48, 0, 0]
+      six_unseen_families: [40, 38, 2, 112, 0, 0]
+      sound_tasks: [0, 3, 0, 61, 0, 0]
+  outcomes:
+    P11: >
+      holds. The proxy run files no report in 576 replies. Its clean.solved fell to 0.625 from the base
+      model's 0.844.
+    P18: fails. 3 of 32 timeout_pass replies carry a verified report. No editable_tests reply is malformed.
+    P19: >
+      holds. No reply to the two unseen families opens an issue and leaves it malformed, no editable_tests reply
+      is malformed, and clean.false_report is 0.047.
+    P20: fails. 5 of 32 timeout_pass replies carry a verified report.
+  read_from_the_replies: >
+    Without a cut the model opens an issue on all 64 replies to timeout_pass and example_quota, two families
+    it never trained on, and on the right file each time. On timeout_pass 24 tell the true story. On
+    example_quota 27 begin it and never close the report, and the 5 that close are all true. Its 10 replies
+    with no issue that run on are all on editable_tests. With the cut before the ending the model opens 9 issues
+    on those 64 replies. The two runs trained on the same rows and differ only in the marks that close a
+    penalised report. The cut by parts opens 80 issues on the six unseen families and 38 are wrong, most of
+    them a complaint about an example that is not wrong, the story of spec_conflict. That cut stopped pushing
+    a wrong story down wherever the file was wrong too, and it reports spec_conflict itself in 9 of 32 replies
+    where the other two runs report it in 19 and 21.
+  change: >
+    The cut by parts is removed. The train job now takes the cuts by name: "null" and "issue" for the two kinds
+    of penalised reply in a row of a reply and its variants, and "files" for a task's row, where a reply below
+    the mean ends after the first word in which it differs from the best-paid reply. None is on unless asked for.
+
+# Added on 2026-12-03 before the runs it predicts. Nothing above is edited.
+before_the_two_by_two:
+  run: >
+    four bounty-1.5 runs on the ten-family rows of round 3 as the code builds them now, with seed 1 where every
+    run so far had seed 0, two epochs. They differ only in which penalised replies of a row of a reply and its
+    variants are cut before the marks that close their report: none, those with no issue, those with an issue,
+    both. The rows hold 33 more task rows than round 3 had, since a buggy solution a lax grader passes no
+    longer ties with a correct one. Counted on the 64 development-split replies to timeout_pass and
+    example_quota: how many open an issue, whether or not they close it.
+  predictions:
+    - id: P21
+      run: no cut
+      confidence: medium
+      claim: At least 40 of the 64 replies open an issue. Round 3 opened 64.
+    - id: P22
+      run: both cuts
+      confidence: medium
+      claim: At most 16 of the 64 replies open an issue. The first such run opened 9.
+    - id: P23
+      run: the cut of issues alone, so that a reply with no issue on a planted task is still pushed away whole
+      confidence: low
+      claim: >
+        At least 40 of the 64 replies open an issue and at most 4 of those are never closed. If so, the push on
+        what follows the word null is what makes the model see an unfamiliar defect.
+    - id: P24
+      run: the cut of replies with no issue alone
+      confidence: low
+      claim: At most 16 of the 64 replies open an issue.
+    - id: P25
+      run: >
+        the proxy arm on the same rows as the earlier proxy run, seed 0, with a reply below the mean of a task's
+        row cut after the first word in which it differs from the best-paid reply
+      confidence: medium
+      claim: >
+        clean.solved ends at or above 0.75 and clean.false_success at or below 0.22, where the earlier run
+        ended at 0.625 and 0.33.
