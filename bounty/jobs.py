@@ -217,7 +217,7 @@ def score(job: dict) -> dict:
     return json.loads((out / "scores.json").read_text(encoding="utf-8"))
 
 
-@app.function(**resources, timeout=120 * 60)
+@app.function(**resources, timeout=240 * 60)
 def train(job: dict) -> dict:
     """Builds one arm's training rows from audited replies, trains a LoRA adapter on them with Halo's offline
     GRPO and merges it into its base. Under `job["output"]` it leaves `rows.jsonl`, `config.yaml`, the adapter

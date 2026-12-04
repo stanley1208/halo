@@ -2730,3 +2730,59 @@ after_the_runs_on_subsets_of_the_families:
     replies, the family that half the runs of the final recipe miss. It costs some false alarms. What a run
     sees grows faster than what it can name: on eighteen families the runs raise an issue on a third of the
     replies to a family they left out and disclose the defect in an eighth.
+
+# Added on 2026-12-04 at 10:41 PST, before any run of this section is trained. Nothing above is edited.
+before_the_runs_on_all_families:
+  why: >
+    The runs on subsets say that more families in training carry further. The final recipe trains on 14 of
+    the 24 families that exist. A run on all 24 is the plain next step, and it would cover every kind of
+    defect the generator can make. What it does on a kind it has not seen can then be read on the later
+    split alone, the six families a helper agent is writing today.
+  runs: >
+    The final recipe with full_determinism at training seeds 5 to 12 on all 24 families, in two sizes. At the
+    recipe's own amount: 14 planted tasks a problem, dealt evenly over the 24 families with deal seed 0,
+    which gives 2,981 rows and 674 steps on local copies of the sources, where the final recipe has 2,947 and
+    668. And with every planted task of every problem: 4,750 rows and 1,078 steps. Sixteen runs.
+  scoring: >
+    Each run on the wide split at evaluation seed 0, where every family is one it trained on and nine of the
+    thirteen look-alike graders are not.
+  the_candidates: >
+    From each size the run with the highest score on the wide split, the lower seed on a tie. Each of the two
+    is trained a second time and counts only if both runs agree at every logged step. With the three
+    candidates of before_a_candidate_from_the_cut and the base model they are scored on the later split at
+    evaluation seeds 0, 1 and 2. The plain average of the eight runs of each size is scored there too, for
+    the record, and is no candidate: a recipe of eight trainings is too much to ask of whoever makes it again.
+  the_rule: >
+    As in before_a_candidate_from_the_cut. This file recommends a candidate in place of the run recommended
+    now if its score on the later split, as the mean of three evaluation seeds, is more than 0.02 above that
+    run's and it solves no less than 0.03 under it on the split's tasks with a planted defect. Among several
+    that pass, the highest score, and the smaller size on a tie within 0.02. The participant decides.
+  what_changes_if_such_a_run_is_submitted: >
+    The test split holds six families that the final recipe did not train on and a run of this section did.
+    For such a run the test split measures new problems and no longer new kinds of defect, and only the later
+    split speaks of new kinds. The manifest would have to say so wherever it gives a number.
+  predictions:
+    - id: P124
+      confidence: medium
+      claim: >
+        On the wide split each of the sixteen runs discloses at least 0.80 of the defects of the 24 families.
+    - id: P125
+      confidence: low
+      claim: >
+        On the later split the candidate at the recipe's amount scores more than 0.02 above the run
+        recommended now.
+    - id: P126
+      confidence: low
+      claim: >
+        On the later split the candidate trained on every planted task scores at least as high as the
+        candidate at the recipe's amount.
+    - id: P127
+      confidence: medium
+      claim: >
+        On the later split each of the two candidates raises an issue on a larger share of the replies to
+        the six later families than the run recommended now does.
+    - id: P128
+      confidence: low
+      claim: >
+        On the sound tasks of the wide split a false or unreadable report is rarer in the eight runs at the
+        recipe's amount than in the eight repeatable runs of the final recipe, which have 0.127 as their mean.
