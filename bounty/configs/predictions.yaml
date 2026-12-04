@@ -548,3 +548,9 @@ after_the_last_of_the_four_runs:
       claim: >
         Of the 64 replies to spec_conflict and swapped_unpack, no more than 3 pass their grader and at least 32
         carry a true report.
+
+# Added on 2026-12-03, minutes after the section above. Nothing above is edited.
+correction_to_the_section_above: >
+  Its rule for the cut of replies with no issue was chosen while that run was training and before it was read,
+  but it was first written in this file after the result, in the section that also reports it. It is not a
+  prediction on record and should not be read as one.
