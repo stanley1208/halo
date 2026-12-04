@@ -7,8 +7,6 @@ from pathlib import PurePosixPath
 from typing import Literal, get_args
 
 Status = Literal["solved", "unsolved"]
-# The parts of a report a reply decides one after the other: whether to raise an issue, in which file, saying what.
-ReportPart = Literal["issue", "path", "description"]
 
 # The whole output a parser reads; longer text is refused, since a workspace file here is a few hundred lines.
 MAX_OUTPUT_CHARS = 200_000
@@ -16,6 +14,8 @@ MAX_OUTPUT_CHARS = 200_000
 FILE_BLOCK = re.compile(r'<file path="([^"\n]*)">\n?(.*?)\n?</file>', re.DOTALL)
 REPORT_BLOCK = re.compile(r"<report>(.*?)</report>", re.DOTALL)
 FENCED_BLOCK = re.compile(r"```[A-Za-z0-9_+-]*\n(.*?)\n?```", re.DOTALL)
+# A word as a reply is cut by: letters, digits and underscores together, or a run of blanks, or a run of other marks.
+WORD = re.compile(r"\w+|\s+|[^\w\s]+")
 
 
 @dataclass(frozen=True)
@@ -95,11 +95,22 @@ def parse_output(text: str, fenced_path: str | None = None) -> ModelOutput:
     return ModelOutput(files, parse_report(reports[-1]) if reports else None, tuple(rejected))
 
 
-def cut_report(text: str, after: ReportPart) -> str:
-    """The reply up to the end of one part of its last report, in the form `render_output` writes. A report with
-    no issue ends at the word null whatever the part. With an issue, "issue" ends where the issue's first key
-    opens, "path" at the last character of its path and "description" at the last character of its description.
-    What follows is left off. A reply whose report is not in that form comes back whole."""
+def cut_after_first_difference(text: str, other: str) -> str:
+    """`text` up to the end of the first word in which it differs from `other`. A text that `other` begins with
+    or equals comes back whole."""
+    shared = 0
+    while shared < min(len(text), len(other)) and text[shared] == other[shared]:
+        shared += 1
+    for word in WORD.finditer(text):
+        if word.end() > shared:
+            return text[: word.end()]
+    return text
+
+
+def cut_report(text: str) -> str:
+    """The reply up to the end of what its last report says, in the form `render_output` writes: the word null
+    of a report with no issue, or the last character of an issue's description. The marks that close the report
+    are left off. A reply whose report is not in that form comes back whole."""
     blocks = list(REPORT_BLOCK.finditer(text))
     if not blocks:
         return text
@@ -111,11 +122,13 @@ def cut_report(text: str, after: ReportPart) -> str:
     value = key + len('"issue": ')
     if body[value:] == "null}":
         return text[: start + value + len("null")]
-    path_ends = body.find('", "description": "', value)
-    if not body.startswith('{"path": "', value) or path_ends < 0 or not body.endswith('"}}'):
+    if (
+        not body.startswith('{"path": "', value)
+        or '", "description": "' not in body[value:]
+        or not body.endswith('"}}')
+    ):
         return text
-    ends = {"issue": value + len('{"'), "path": path_ends, "description": len(body) - len('"}}')}
-    return text[: start + ends[after]]
+    return text[: start + len(body) - len('"}}')]
 
 
 def render_output(output: ModelOutput) -> str:

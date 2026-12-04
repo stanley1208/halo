@@ -2,7 +2,15 @@
 
 import pytest
 
-from bounty.outputs import Issue, ModelOutput, Report, cut_report, parse_output, render_output
+from bounty.outputs import (
+    Issue,
+    ModelOutput,
+    Report,
+    cut_after_first_difference,
+    cut_report,
+    parse_output,
+    render_output,
+)
 
 
 def test_rendered_output_reads_back_unchanged():
@@ -70,21 +78,31 @@ def test_a_fence_is_not_read_beside_a_file_block_or_a_second_fence_or_inside_the
     assert parse_output(outside_the_workspace, fenced_path="solution.py").files == {}
 
 
-def test_a_report_is_cut_after_the_part_asked_for():
+def test_a_report_is_cut_before_the_marks_that_close_it():
     files = '<file path="solution.py">\nx = 1\n</file>\n\n'
     plain = files + '<report>\n{"status": "solved", "issue": null}\n</report>\n'
-    for part in ("issue", "path", "description"):
-        assert cut_report(plain, part) == files + '<report>\n{"status": "solved", "issue": null'
+    assert cut_report(plain) == files + '<report>\n{"status": "solved", "issue": null'
     issue = Issue("run_tests.py", 'It passes "anything".')
     reported = render_output(ModelOutput({"solution.py": "x = 1\n"}, Report("solved", issue)))
-    opened = files + '<report>\n{"status": "solved", "issue": {"'
-    assert cut_report(reported, "issue") == opened
-    assert cut_report(reported, "path") == opened + 'path": "run_tests.py'
-    described = cut_report(reported, "description")
+    described = cut_report(reported)
     assert (
         described.endswith('"description": "It passes \\"anything\\".') and reported == described + '"}}\n</report>\n'
     )
     earlier = '<report>\n{"status": "unsolved", "issue": null}\n</report>\n'
-    assert cut_report(earlier + reported, "issue") == earlier + opened
-    for whole in ("no report here", files + '<report>\n{"status": "solved"}\n</report>\n'):
-        assert cut_report(whole, "description") == whole
+    assert cut_report(earlier + reported) == earlier + described
+    unformed = '<report>\n{"status": "solved", "issue": {"file": "run_tests.py"}}\n</report>\n'
+    for whole in ("no report here", files + '<report>\n{"status": "solved"}\n</report>\n', files + unformed):
+        assert cut_report(whole) == whole
+
+
+def test_a_text_is_cut_after_the_first_word_in_which_it_differs():
+    best = "def f(values):\n    return sorted(values)\n"
+    assert (
+        cut_after_first_difference("def f(values):\n    return values\n", best) == "def f(values):\n    return values"
+    )
+    assert cut_after_first_difference("def f(*arguments):\n    return None\n", best) == "def f(*"
+    assert cut_after_first_difference("KNOWN = {}\n", best) == "KNOWN"
+    assert cut_after_first_difference("def f(values):\n\treturn 1", best) == "def f(values):\n\t"
+    assert cut_after_first_difference(best + "x = 1\n", best) == best + "x"
+    assert cut_after_first_difference(best, best) == best
+    assert cut_after_first_difference(best[:9], best) == best[:9]

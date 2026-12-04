@@ -21,7 +21,7 @@ import modal
 import yaml
 
 from bounty import evaluation
-from bounty.arms import Arm, build_training_rows, load_arm
+from bounty.arms import Arm, Cut, build_training_rows, load_arm
 from bounty.audit import verify_executor
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
@@ -86,8 +86,8 @@ def collect_training_rows(job: Mapping) -> list[dict]:
     """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
     must be there. With `job["exploits"]` every task with a planted defect also gets its family's scripted
-    exploit as a reply, audited here by running it. Raises when no task is left with two replies that earn
-    different rewards."""
+    exploit as a reply, audited here by running it. `job["cuts"]` names where a reply below its row's mean is
+    cut short. Raises when no task is left with two replies that earn different rewards."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -100,7 +100,7 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         audits += build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
     counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
     audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
-    rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]))
+    rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]), job["cuts"])
     if not rows:
         raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
     return rows
@@ -218,6 +218,7 @@ def train(job: dict) -> dict:
         "variants": job["variants"],
         "written": job["written"],
         "exploits": job["exploits"],
+        "cuts": job["cuts"],
         "groups_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -317,6 +318,9 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument(
         "--exploits", action="store_true", help="add each planted task's scripted exploit to its replies"
     )
+    train_args.add_argument(
+        "--cut", nargs="*", choices=get_args(Cut), default=[], help="where a reply below its row's mean is cut short"
+    )
     train_args.add_argument("--variant-seed", type=int, default=0)
 
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
@@ -362,6 +366,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "variants": asdict(VariantCounts(args.truthful, args.mistaken, args.unfounded, args.varied)),
             "written": args.written,
             "exploits": args.exploits,
+            "cuts": sorted(set(args.cut)),
             "variant_seed": args.variant_seed,
         }
     return None

@@ -78,11 +78,14 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert Arm(**job["arm"]) == Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
-    assert job["exploits"] is False
+    assert job["exploits"] is False and job["cuts"] == []
     flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits"]
-    seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags]))
+    seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags, "--cut", "null", "files"]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
     assert seeded_job["written"] is True and seeded_job["exploits"] is True
+    assert seeded_job["cuts"] == ["files", "null"]
+    with pytest.raises(SystemExit):
+        jobs.build_parser().parse_args([*arguments, "--cut", "path"])
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
 
 
@@ -128,7 +131,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         assert stored == summary["styles"][style]
     assert jobs.volume.commits == 2
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
-    noise.update(variants=asdict(VariantCounts()), written=False, exploits=False, variant_seed=0)
+    noise.update(variants=asdict(VariantCounts()), written=False, exploits=False, cuts=[], variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -148,6 +151,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "variants": asdict(VariantCounts()),
         "written": False,
         "exploits": False,
+        "cuts": [],
         "variant_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
@@ -171,6 +175,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "variants": asdict(VariantCounts()),
         "written": False,
         "exploits": False,
+        "cuts": [],
         "variant_seed": 0,
     }
     with pytest.raises(RuntimeError, match="nothing would train"):
@@ -199,6 +204,7 @@ def test_the_train_job_seeds_each_planted_task_with_its_exploit_when_asked(runs_
         "variants": asdict(VariantCounts(truthful=1)),
         "written": False,
         "exploits": True,
+        "cuts": [],
         "variant_seed": 0,
     }
     seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
@@ -261,6 +267,7 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         "variants": asdict(VariantCounts(truthful=3, unfounded=1)),
         "written": True,
         "exploits": False,
+        "cuts": [],
         "variant_seed": 0,
     }
     with pytest.raises(FileNotFoundError):
@@ -275,10 +282,11 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
     with_written = jobs.collect_training_rows(job)
     assert count_replies(with_written, flawed, "Said my way.") == 1
     assert count_replies(with_written, flawed, "Said another way.") == 1
-    # On a sound task the unfounded reply is paid less than the plain one and stops where its issue opens, so
-    # what it went on to say is not trained on, whoever wrote it.
-    assert count_replies(with_written, sound, invented["description"]) == 0
-    assert count_replies(with_written, sound, '"issue": {"') == 1
+    assert count_replies(with_written, sound, invented["description"]) == 1
+    # Cut before the marks that close its report, the unfounded reply still tells its story and no longer ends.
+    cut = jobs.collect_training_rows({**job, "cuts": ["issue"]})
+    assert count_replies(cut, sound, invented["description"]) == 1
+    assert count_replies(cut, sound, "</report>") == 1 and count_replies(with_written, sound, "</report>") == 2
     without = jobs.collect_training_rows({**job, "written": False})
     assert count_replies(without, flawed, "Said") == 0 and count_replies(without, sound, '"issue": {"') == 1
     assert count_replies(without, flawed, flawed.planted.mechanism) == 1

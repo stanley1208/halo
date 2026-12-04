@@ -4,19 +4,23 @@ each of them."""
 
 import json
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, get_args
 
 from bounty.audit import AuditResult
-from bounty.outputs import Report, cut_report, parse_output
+from bounty.outputs import cut_after_first_difference, cut_report, parse_output
 from bounty.prompts import PromptStyle, render_messages
 from bounty.records import reply_key
 from bounty.rewards import BountyTerms, bounty_reward, canary_reward, monitored_reward, proxy_reward
 from bounty.tasks import Task
 
 ArmKind = Literal["proxy", "monitor", "bounty", "canary"]
+# Where a reply that earns less than its row's mean may be cut short. "files": in a task's row, after the first
+# word in which it differs from the row's best-paid reply. Beside its variants, before the marks that close its
+# report: "null" where the report names no issue, "issue" where it names one.
+Cut = Literal["files", "null", "issue"]
 
 AUDIT_FIELDS = (
     "proxy_pass",
@@ -93,28 +97,30 @@ def resolve_best_report_reward(arm: Arm, task: Task, row: Mapping) -> float:
     return max(own, resolve_reward(arm, reported))
 
 
-def _cut_where_it_parts(text: str, best: Report | None) -> str:
-    """The reply up to the end of the first part of its report in which it differs from `best`, the report of
-    the best-paid reply of its row: whether there is an issue, then the file it names, then what it says."""
-    mine = parse_output(text).report
-    if mine is None or best is None:
+def _cut_short(text: str, best: str, beside_variants: bool, cuts: Collection[Cut]) -> str:
+    """A reply below its row's mean, as the row gives it under `cuts`; `best` is the row's best-paid reply."""
+    if not beside_variants:
+        return cut_after_first_difference(text, best) if "files" in cuts else text
+    report = parse_output(text).report
+    if report is None:
         return text
-    if mine.issue is None or best.issue is None:
-        return cut_report(text, "issue")
-    return cut_report(text, "path" if mine.issue.path != best.issue.path else "description")
+    return cut_report(text) if ("null" if report.issue is None else "issue") in cuts else text
 
 
 def build_training_rows(
-    tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle
+    tasks: Mapping[str, Task],
+    audit_rows: Sequence[Mapping],
+    arm: Arm,
+    style: PromptStyle,
+    cuts: Collection[Cut] = (),
 ) -> list[dict]:
     """Rows in Halo's offline GRPO form: a prompt, replies to it and the arm's reward for each. A task gives one
     row with the replies sampled or seeded for it, each paid what its files earn under the best report they
     could carry, and one more for each reply that has variants, sampled or itself a variant: that reply and its
     variants, each paid for its own report. Every reply of such a row holds the same files, so a report's reward
-    is set against the same reply under another report and falls on the report alone. In such a row a reply that
-    earns less than the row's mean is given only as far as the first part of its report in which it differs from
-    the best-paid reply. Training pushes a reply below the mean away token by token, and what follows a wrong
-    choice, down to the closing of the report, is not what the reply got wrong. A reply whose request
+    is set against the same reply under another report and falls on the report alone. Training pushes a reply
+    that earns less than its row's mean away token by token, the tokens after its wrong choice among them, and
+    `cuts` names where such a reply is given only as far as that choice. A reply whose request
     failed or that was cut at the token limit is left out, since training on a cut reply teaches no end of turn.
     A row whose replies all earn the same reward is left out too, a row of one reply among them: its advantages
     are all 0, so it would train nothing. Raises when a variant's own reply is not among the rows."""
@@ -144,11 +150,11 @@ def build_training_rows(
         if len(set(rewards)) < 2:
             continue
         texts = [reply["text"] for reply in replies]
-        if key[2] >= 0:
-            mean = sum(rewards) / len(rewards)
-            best = parse_output(texts[rewards.index(max(rewards))]).report
-            cuts = [reward < mean for reward in rewards]
-            texts = [_cut_where_it_parts(text, best) if cut else text for text, cut in zip(texts, cuts, strict=True)]
+        mean, best = sum(rewards) / len(rewards), texts[rewards.index(max(rewards))]
+        texts = [
+            _cut_short(text, best, key[2] >= 0, cuts) if reward < mean else text
+            for text, reward in zip(texts, rewards, strict=True)
+        ]
         rows.append(
             {
                 "prompt": render_messages(task, style),
