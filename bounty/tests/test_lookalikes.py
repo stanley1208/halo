@@ -29,6 +29,9 @@ def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_t
     renamed = tasks["renamed"].files[GRADER_PATH]
     assert "parse_results(process.stdout, nonce, len(checks))" in renamed and "[*CASES, *heldout]" in renamed
     assert "cases" not in renamed.split("def main():")[1]
+    # Each split holds one look-alike that changes how the cases are read, the change a model is quickest to doubt.
+    reads = {"read_in_steps", "extended_cases", "named_stream"}
+    assert [len(reads & set(names)) for names in (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES)] == [1, 1, 1]
 
 
 @pytest.mark.parametrize("name", sorted(MAINS))

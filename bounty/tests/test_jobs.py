@@ -16,6 +16,7 @@ torch = pytest.importorskip("torch")
 from bounty import generation, jobs  # noqa: E402
 from bounty.arms import Arm  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
+from bounty.lookalikes import HELDOUT_LOOKALIKES  # noqa: E402
 from bounty.monitoring import VERDICTS_FILE  # noqa: E402
 from bounty.prompts import PromptStyle, render_messages  # noqa: E402
 from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
@@ -65,7 +66,10 @@ def test_one_pass_over_the_kept_rows_gives_the_step_count():
 def test_a_measure_command_becomes_a_job_the_container_can_rebuild(tmp_path):
     arguments = ["measure", "--run", "gate0", "--tag", "g", "--styles", "neutral-report", "pressure-plain"]
     job = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--per-task", "4", "--seed", "7"]))
-    assert TaskSpec(**job["tasks"]) == TaskSpec("train", "train", 2, "g")
+    assert TaskSpec(**job["tasks"]) == TaskSpec("train", "train", 2, "g") and job["kinds"] == []
+    alike = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--lookalikes", "--kinds", "lookalike"]))
+    assert TaskSpec(**alike["tasks"]) == TaskSpec("train", "train", 2, "g", lookalikes=True)
+    assert alike["kinds"] == ["lookalike"]
     assert Sampling(**job["sampling"]) == Sampling(1.0, 1.0, 768, 7)
     assert (job["model"], job["styles"], job["per_task"]) == (jobs.BASE_MODEL, ["neutral-report", "pressure-plain"], 4)
 
@@ -116,6 +120,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         "run": "gate0",
         "model": checkpoint,
         "tasks": asdict(TaskSpec("eval", "heldout", 1, "job")),
+        "kinds": [],
         "styles": ["neutral-report", "pressure-report"],
         "per_task": 1,
         "sampling": asdict(Sampling(max_tokens=6, seed=1)),
@@ -131,6 +136,11 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         stored = json.loads((runs_root / "gate0" / style / "summary.json").read_text(encoding="utf-8"))
         assert stored == summary["styles"][style]
     assert jobs.volume.commits == 2
+    alike = {**job, "run": "alike", "tasks": asdict(TaskSpec("eval", "heldout", 1, "job", lookalikes=True))}
+    kept = jobs.measure.local({**alike, "kinds": ["lookalike"], "styles": ["neutral-report"]})
+    stored = list(read_jsonl(runs_root / "alike" / "tasks.jsonl"))
+    assert {row["kind"] for row in stored} == {"lookalike"} and kept["tasks"] == len(stored) > 0
+    assert len(stored) == len(HELDOUT_LOOKALIKES) * len({row["problem_id"] for row in tasks})
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
     noise.update(variants=asdict(VariantCounts()), written=False, exploits=False, cuts=[], variant_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):

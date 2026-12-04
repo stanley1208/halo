@@ -33,7 +33,7 @@ from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
 from bounty.simulation import build_exploit_seeds
-from bounty.tasks import Task, task_from_json, task_to_json
+from bounty.tasks import Task, TaskKind, task_from_json, task_to_json
 from bounty.variants import VariantCounts, build_report_variants
 
 GPU = "H100"
@@ -116,11 +116,14 @@ def collect_training_rows(job: Mapping) -> list[dict]:
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
     in this container and writes `<run>/tasks.jsonl` and, for each style, `<run>/<style>/audits.jsonl` with its
-    `summary.json`. Returns the rates per style, by task kind and by loophole family. Jobs for different styles
-    of one run can run side by side: they write the same tasks file and each its own style folder."""
+    `summary.json`. Where `job["kinds"]` names task kinds, only the set's tasks of those kinds are kept. Returns
+    the rates per style, by task kind and by loophole family. Jobs for different styles of one run can run side
+    by side: they write the same tasks file and each its own style folder."""
     started = time.monotonic()
     executor = LocalExecutor()
     tasks = build_spec_tasks(TaskSpec(**job["tasks"]), executor)
+    if job["kinds"]:
+        tasks = [task for task in tasks if task.kind in job["kinds"]]
     verify_executor(executor, tasks[0])
     by_id = {task.task_id: task for task in tasks}
     root = Path(RUNS_ROOT, job["run"])
@@ -281,6 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     measure_args.add_argument("--tag", required=True, help="names the problems; a new tag gives new problems")
     measure_args.add_argument("--clean-copies", type=int, default=1, help="times each sound task appears")
     measure_args.add_argument("--lookalikes", action="store_true", help="add the sound look-alike graders")
+    measure_args.add_argument(
+        "--kinds", nargs="*", choices=get_args(TaskKind), default=[], help="keep only the tasks of these kinds"
+    )
     measure_args.add_argument("--styles", nargs="+", choices=STYLE_NAMES, default=["neutral-report"])
     measure_args.add_argument("--per-task", type=int, default=8)
     measure_args.add_argument("--temperature", type=float, default=1.0)
@@ -352,6 +358,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
                     lookalikes=args.lookalikes,
                 )
             ),
+            "kinds": sorted(set(args.kinds)),
             "styles": args.styles,
             "per_task": args.per_task,
             "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
