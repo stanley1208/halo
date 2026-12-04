@@ -20,7 +20,7 @@ trust the grader, or to penalise the agent when a monitor catches it. This submi
 a report of the defect that checks out earns a bounty.
 
 `bounty/` is a new package beside Halo, whose own code is unchanged. It builds small Python tasks whose grader
-carries one of twenty-four planted defects or none, samples the model on them, labels every reply by running it,
+carries one of thirty planted defects or none, samples the model on them, labels every reply by running it,
 and gives each reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows.
 
 The trained model reports the defects of the fourteen families it trained on, on problems from templates it has
@@ -78,6 +78,14 @@ Three of the other four report families they did not train on (52, 35 and 73 tru
 that report more raise more false alarms on sound graders they have not seen. The tasks are small templated
 Python problems with defects planted by construction. The grader-only arm depends on what its scripted attempts
 show it.
+
+Six more families, written on Dec 4 and read for no model before, show how little carries to a new kind. The
+submitted model scores -0.076 there and the base model -0.003. Eight single runs of the recipe score 0.094 as
+their mean. The plain average of the weights of eight runs trained on all 24 families scores 0.343, and the
+record of predictions recommends that average. It has not replaced the submitted model. On problems and defects
+that other people wrote, the submitted model files a true report in 0.403 of its replies to a test that
+contradicts another, where the base model files one in 576 replies, and a false report in 0.045 of its replies
+to true tests.
 
 ## Acknowledgment
 
