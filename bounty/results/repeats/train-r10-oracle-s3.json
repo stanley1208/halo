@@ -1,0 +1,30 @@
+{
+  "output": "r10/oracle-s3",
+  "arm": {
+    "name": "oracle",
+    "kind": "oracle",
+    "bounty": 0.0,
+    "false_report_penalty": 0.0,
+    "exploit_penalty": 0.0,
+    "monitor_penalty": 2.0
+  },
+  "variants": {
+    "truthful": 2,
+    "mistaken": 1,
+    "unfounded": 2,
+    "replies": 2
+  },
+  "written": true,
+  "exploits": "planted",
+  "cuts": [
+    "files",
+    "null"
+  ],
+  "groups_trained_on": 531,
+  "replies_trained_on": 4611,
+  "mean_reward": 0.5289525048796356,
+  "steps": 283,
+  "train_status": 0,
+  "merge_status": 0,
+  "seconds": 1803.8
+}
