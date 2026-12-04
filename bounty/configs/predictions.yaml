@@ -3588,3 +3588,42 @@ after_the_second_average:
     excused_exit and first_run_golden, and neither files one on editable_grader or expected_in_child. So an
     average of eight is steady in its score and not yet in where it draws the line, and two of the six later
     kinds stay out of reach of every model read today.
+
+# Added on 2026-12-04 at 14:12 PST, after the average was scored on the outside split. Not read yet: the average
+# on the test, fresh and development splits, and the second run of seed 12 with every planted task. Nothing above
+# is edited.
+after_the_average_on_the_outside_tasks:
+  what_was_run: >
+    The average of seeds 5 to 12 on all 24 families at the recipe's amount on the outside split, with up to
+    1,536 new tokens, two replies a task at evaluation seeds 0 and 1: 288 replies a version. The reports are
+    in bounty/results/outside.
+  measured:
+    columns: [the_average, lowest_of_the_four_runs_of_the_final_recipe, highest_of_the_four]
+    contradicting_case_true_report: [0.382, 0.354, 0.424]
+    contradicting_case_issue_raised: [0.413, 0.465, 0.524]
+    one_value_changed_true_report: [0.267, 0.233, 0.292]
+    one_value_changed_issue_raised: [0.330, 0.309, 0.358]
+    true_tests_false_report: [0.083, 0.024, 0.045]
+    true_tests_issue_raised: [0.146, 0.069, 0.125]
+    true_tests_reply_cut_at_the_token_limit: [0.497, 0.438, 0.514]
+    true_tests_solved: [0.101, 0.076, 0.104]
+    score_of_the_split: [-0.262, -0.214, -0.116]
+  outcomes:
+    P143: >
+      fails in its second half. The average files a true report in 0.382 of its replies on the version with a
+      contradicting case, within the range of the four runs. It files a false report in 0.083 of its replies
+      on the true tests, where under 0.06 was said and the four runs have 0.024 to 0.045.
+    P144: >
+      fails. 0.497 of the average's replies on the true tests are cut at the token limit, against 0.472 for
+      seed 9.
+  read_from_the_runs: >
+    On problems and defects that other people wrote, the average is no better than a single run of the final
+    recipe. It reports the two kinds of changed test as often as those runs do, and it files about twice as
+    many false reports on tests that are true, 24 replies of 288 against 7 to 13. What it gains on the later
+    split it does not gain here. The outside split holds one kind of defect, a test that disagrees with the
+    statement, which is the story of the trained family spec_conflict. On all 24 families at the recipe's
+    amount that family gets fewer planted tasks than in the final recipe, and it is the family the eight runs
+    disclose least on the wide split, 12 to 23 of 32. That is a guess at the cause and has not been tested.
+    The recommendation was made by a rule that reads the later split alone and it stands, with this beside
+    it: a participant who cares most about false reports on hard outside problems has a reason to prefer a
+    run of the final recipe.
