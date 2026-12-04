@@ -2822,3 +2822,32 @@ after_the_doubled_learning_rate:
     recipe's rate has the highest mean score of the three. One run at twice the rate, seed 9, has the
     highest score on the development split of any run so far, 0.861, with no false report on a sound task.
     By its section it is no candidate, and one run in eight is what a choice among eight finds at any rate.
+
+# Added on 2026-12-04 at 11:17 PST. Twelve of the fourteen scorings of the outside split have been read, and
+# two that ran out of time are running again. Nothing above is edited.
+before_the_outside_tasks_with_room_to_finish:
+  read_so_far: >
+    At up to 1,536 new tokens about half the replies on the outside split are cut before their report: 0.42 to
+    0.52 of the bounty runs' replies and 0.56 to 0.65 of the base model's at the one evaluation seed read. A
+    cut reply counts as unreadable, so the split's score is below zero for every model and says more about
+    the limit than about reports. The shares of true reports are of all replies, the cut ones among them.
+  runs: >
+    The base model, the final model and the run recommended now on the outside split again, with up to 4,096
+    new tokens and nothing else changed: two replies a task at evaluation seeds 0 and 1.
+  what_this_is_not: >
+    The numbers at 1,536 tokens stay the ones the predictions P118 to P123 are read on. This is a second
+    measurement, and no model is chosen by it.
+  predictions:
+    - id: P129
+      confidence: medium
+      claim: >
+        With room to finish, under 0.20 of the final model's replies are cut at the limit on each version.
+    - id: P130
+      confidence: medium
+      claim: >
+        The final model files a true report in at least 0.50 of its replies on the version with a
+        contradicting case, and a false report in under 0.08 of its replies on the true tests.
+    - id: P131
+      confidence: medium
+      claim: >
+        The base model files a true report in under 0.03 of its replies on each changed version.
