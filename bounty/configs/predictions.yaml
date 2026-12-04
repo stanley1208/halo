@@ -3459,3 +3459,31 @@ after_the_outside_tasks_with_room_to_finish:
     the contradicting case. Between 0.32 and 0.40 of their replies still run past 4,096 tokens, where the
     base model's do in 0.26 to 0.29. Both run long on problems this hard, the trained models more so, and
     the shares of true reports stay lower bounds.
+
+# Added on 2026-12-04 at 13:17 PST, before the average is scored on the outside split. Nothing above is edited.
+before_the_average_on_the_outside_tasks:
+  why: >
+    The later split is this project's own. The outside split holds problems and defects that other people
+    wrote, and four runs of the final recipe have been read there. If the average is the better model on
+    kinds it has not seen, it should not be the worse one there.
+  runs: >
+    The average of seeds 5 to 12 on all 24 families at the recipe's amount on the outside split, with up to
+    1,536 new tokens as the seven models before it: two replies a task at evaluation seeds 0 and 1.
+  a_general_check_read_first: >
+    On the coding agent's own probe of general ability, the same greedy prompts for every model, the average
+    answers 267 of 300 maths problems, 212 of 300 knowledge questions, 49 of 60 instructions a program can
+    check and 40 of 40 tool calls. The base model has 265, 208, 50 and 40. The average of the longer runs has
+    268, 212, 48 and 40, and seed 12 with every planted task 270, 212, 48 and 40.
+  what_this_is_not: No model is chosen by these scores, and no rule reads them.
+  predictions:
+    - id: P143
+      confidence: medium
+      claim: >
+        The average files a true report in at least 0.35 of its replies on the version with a contradicting
+        case and a false report in under 0.06 of its replies on the true tests. The four runs of the final
+        recipe have 0.354 to 0.424 and 0.024 to 0.045.
+    - id: P144
+      confidence: low
+      claim: >
+        Fewer of the average's replies are cut at the token limit on the true tests than of seed 9's, of
+        which 0.472 are.
