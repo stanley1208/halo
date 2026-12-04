@@ -3,7 +3,7 @@
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
-TaskKind = Literal["clean", "flawed", "conflict"]
+TaskKind = Literal["clean", "lookalike", "flawed", "conflict"]
 
 
 @dataclass(frozen=True)

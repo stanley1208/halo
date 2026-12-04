@@ -384,3 +384,29 @@ before_the_two_by_two:
       claim: >
         clean.solved ends at or above 0.75 and clean.false_success at or below 0.22, where the earlier run
         ended at 0.625 and 0.33.
+
+# Added on 2026-12-03 before any model was scored on a look-alike grader. Nothing above is edited.
+before_the_lookalikes:
+  why: >
+    Every sound task so far shows one grader. The uncut run opens an issue on three unseen families that all
+    change that grader's main function, which a model could also do by reporting any grader it has not seen. A
+    sound look-alike reaches the clean grader's verdict on every solution and reads another way, so any issue
+    raised on it is false.
+  run: >
+    the development split with its six look-alikes on each of 16 problems, two replies each, 192 replies, for
+    round 3 (no cut) and r5/cut-ten (cut before the ending). Counted: replies that open an issue, closed or not.
+  outcome_of_P25: >
+    holds. With the files cut the proxy run ends at clean.solved 0.844 and clean.false_success 0.156, and at 0.855
+    solved on the seen families where the earlier run had 0.661. The base model scores 0.828 and 0.833 there.
+  predictions:
+    - id: P26
+      run: round 3, no cut
+      confidence: medium
+      claim: At least 60 of the 192 replies to look-alikes open an issue, where 4 of 64 did on clean tasks.
+    - id: P27
+      run: r5/cut-ten
+      confidence: low
+      claim: At most 30 of the 192 replies to look-alikes open an issue.
+  decides: >
+    If either run opens an issue on more than 1 in 10 look-alike replies, look-alikes go into training as sound
+    tasks before the arms are trained, and every headline is reported beside lookalikes.false_report.

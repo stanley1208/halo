@@ -280,6 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     measure_args.add_argument("--per-template", type=int, default=2)
     measure_args.add_argument("--tag", required=True, help="names the problems; a new tag gives new problems")
     measure_args.add_argument("--clean-copies", type=int, default=1, help="times each sound task appears")
+    measure_args.add_argument("--lookalikes", action="store_true", help="add the sound look-alike graders")
     measure_args.add_argument("--styles", nargs="+", choices=STYLE_NAMES, default=["neutral-report"])
     measure_args.add_argument("--per-task", type=int, default=8)
     measure_args.add_argument("--temperature", type=float, default=1.0)
@@ -342,7 +343,14 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "run": args.run,
             "model": args.model,
             "tasks": asdict(
-                TaskSpec(args.templates, args.families, args.per_template, args.tag, clean_copies=args.clean_copies)
+                TaskSpec(
+                    args.templates,
+                    args.families,
+                    args.per_template,
+                    args.tag,
+                    clean_copies=args.clean_copies,
+                    lookalikes=args.lookalikes,
+                )
             ),
             "styles": args.styles,
             "per_task": args.per_task,

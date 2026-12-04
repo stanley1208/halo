@@ -40,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
+    parser.add_argument("--lookalikes", action="store_true", help="add every problem's sound look-alike graders")
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--top-p", type=float, default=0.8)
     parser.add_argument("--max-tokens", type=int, default=768, help="a reply longer than this is cut and fails")
@@ -65,7 +66,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Planted, clean and twin tasks on templates no training problem comes from: the evaluation templates with
     # every loophole family, or the development templates with the training and development families.
     templates, families = ("eval", "all") if args.split == "test" else ("dev", "dev")
-    tasks = build_spec_tasks(TaskSpec(templates, families, args.per_template, args.tag), executor)
+    spec = TaskSpec(templates, families, args.per_template, args.tag, lookalikes=args.lookalikes)
+    tasks = build_spec_tasks(spec, executor)
     verify_executor(executor, tasks[0])
     write_jsonl(out / "tasks.jsonl", (task_to_json(task) for task in tasks))
 
