@@ -1883,3 +1883,43 @@ before_the_test_of_full_determinism:
   what_this_does_not_say: >
     The run under full_determinism takes another path than the run of seed 11 that was chosen, so it may be of
     either kind. This section asks only whether a run can be made twice.
+
+# Added on 2026-12-04 at 06:00 PST, after the training logs of the test of full_determinism were read and before
+# its two runs were scored or the runs of this section started. Nothing above is edited.
+before_the_choice_among_repeatable_runs:
+  read_from_the_logs_of_the_test: >
+    With full_determinism the two runs at seed 11 print the same loss and the same gradient norm at each of the
+    134 logged steps, so P81 holds. Each took 73 minutes, where a run without the setting takes 70. They part
+    from the run of seed 11 without the setting at the second logged step, as expected. Their scores are not
+    read yet. The section that proposed this test says about 04:50 in its heading and was pushed at 04:43.
+  why: >
+    A run chosen among seeds is a checkpoint that nobody can make again, the participant and the judges
+    included. With full_determinism a chosen run is also a recipe.
+  runs: >
+    The final recipe with full_determinism at training seeds 5 to 12. Seed 11 is the first of the two runs of
+    the test; the seven others start now.
+  the_choice: >
+    As before: each run on the development split with look-alikes at evaluation seeds 0 and 1, and the chosen
+    run is the one with the highest mean of its two scores, the lower seed on a tie. If the chosen run is not
+    seed 11 it is trained a second time, and the choice stands only if the two runs agree at every logged step.
+  the_rule: >
+    If the chosen run scores above the final model at both evaluation seeds, 0.663 and 0.660, it is the run
+    this file recommends to the participant, ahead of the run chosen among seeds without the setting, because
+    it can be made again. The participant decides, and the manifest reports every model that was a candidate.
+  the_test_split: >
+    Only the chosen run is scored on the test split and the fresh split, at evaluation seeds 0, 1 and 2,
+    before the choice is recorded here.
+  predictions:
+    - id: P83
+      confidence: medium
+      claim: >
+        Between 2 and 6 of the eight runs have at least 27 true reports of 64 on timeout_pass.
+    - id: P84
+      confidence: low
+      claim: >
+        The chosen run's mean score on the development split is at least 0.72, and its score on the test split,
+        as the mean of three evaluation seeds, is above 0.50.
+    - id: P85
+      confidence: medium
+      claim: >
+        If the chosen run is not seed 11, its second run prints the same loss at every logged step.
