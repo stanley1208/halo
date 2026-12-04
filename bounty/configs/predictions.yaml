@@ -1965,3 +1965,33 @@ before_the_averaged_models:
       claim: >
         The average of all eight has a false or unreadable report on at most 0.06 of the sound tasks, under the
         mean of the eight.
+
+# Added on 2026-12-04 at 06:12 PST, before the runs of this section start. Nothing above is edited.
+before_the_lower_learning_rate:
+  why: >
+    A survey of the literature, made by a helper agent today and not yet checked line by line, puts a lower
+    learning rate for the adapter among the better-supported remedies for runs that differ, and weight
+    averaging among the weaker. Averages of the runs in hand are being built anyway, since they cost no
+    training. This section tries the rate.
+  runs: >
+    The final recipe with full_determinism at training seeds 5 to 12 and a learning rate of 2.5e-5, half the
+    recipe's. Nothing else is changed: the same rows, steps and schedule. They are set beside the eight runs
+    with full_determinism at the recipe's rate, of which seven are training now.
+  scoring: Each run on the development split with look-alikes at evaluation seeds 0 and 1.
+  what_this_is_not: No run of this section is a candidate for the submission.
+  predictions:
+    - id: P90
+      confidence: medium
+      claim: >
+        At half the rate every one of the eight runs still discloses at least 0.75 of the defects of the
+        trained families.
+    - id: P91
+      confidence: low
+      claim: >
+        At most 3 of the eight runs carry at least 27 true reports of 64 on timeout_pass: a smaller step away
+        from the base model carries the report over less often, not more.
+    - id: P92
+      confidence: low
+      claim: >
+        The eight runs are more alike than the eight at the recipe's rate: the standard deviation of their
+        scores, each the mean of two evaluation seeds, is smaller.
