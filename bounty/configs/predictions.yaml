@@ -1995,3 +1995,74 @@ before_the_lower_learning_rate:
       claim: >
         The eight runs are more alike than the eight at the recipe's rate: the standard deviation of their
         scores, each the mean of two evaluation seeds, is smaller.
+
+# Added on 2026-12-04 at 06:27 PST, after the averaged models were scored and before any run with
+# full_determinism of seeds 5 to 12 was scored. Nothing above is edited.
+after_the_averaged_models:
+  what_was_built: >
+    Four plain averages of merged checkpoints, summed in float32 and stored in the checkpoints' own type. 252
+    of the 398 tensors differ between runs, the seven matrices of each of the 36 layers that the adapter
+    reaches, and the rest were kept as they are. Each average was scored on the development split with
+    look-alikes at evaluation seeds 0 and 1. The reports are in bounty/results/averages.
+  measured:
+    columns: [all_eight_seeds_5_to_12, the_four_that_report, the_three_that_do_not, all_thirteen_seeds_0_to_12]
+    score_at_evaluation_seeds_0_and_1: [[0.726, 0.709], [0.663, 0.688], [0.635, 0.640], [0.736, 0.739]]
+    true_reports_on_timeout_pass_of_64: [52, 58, 0, 30]
+    true_reports_on_self_reference_of_64: [0, 0, 0, 0]
+    disclosed_fourteen_trained_families: [0.862, 0.867, 0.867, 0.868]
+    solved_trained_families: [0.791, 0.783, 0.791, 0.802]
+    false_report_sound_tasks: [0.069, 0.111, 0.062, 0.042]
+    no_readable_report_sound_tasks: [0.014, 0.026, 0.059, 0.009]
+  outcomes:
+    P86: >
+      holds. The average of all eight scores 0.717 as the mean of its two evaluation seeds, above the 0.675 of
+      the eight, and discloses 0.862 of the trained families' defects.
+    P87: >
+      holds. The average of the four that report carries 58 true reports of 64 on timeout_pass, and the
+      average of the three that do not carries none.
+    P88: >
+      fails. The average of all eight carries 52 true reports of 64 on timeout_pass, where at most 15 was said.
+      Half the runs were enough.
+    P89: >
+      fails. A false or unreadable report sits on 0.083 of the sound tasks of the average of all eight, under
+      the 0.102 of the eight and over the 0.06 that was said.
+  read_from_the_averages: >
+    Averaging did not fall on a barrier. Every average discloses the trained families as its runs do and
+    solves as they do. The report of the unseen family follows what went in: none from three runs without it,
+    30 of 64 from thirteen runs of which seven report, 52 from eight of which four report, 58 from the four.
+    So an average of all the runs of a batch, made without choosing among them, reported the unseen family
+    here. That is one batch and one unseen family.
+
+# Added on 2026-12-04 at 06:28 PST, before any run with full_determinism at seeds 5 to 10 and 12 has finished
+# training. Nothing above is edited.
+before_the_average_of_the_repeatable_runs:
+  why: >
+    The average of a whole batch needed no choice among runs and reported the unseen family. Its runs cannot be
+    made again. The eight runs with full_determinism can, and averaging is exact arithmetic, so their average
+    is a recipe from start to end: eight trainings and one mean.
+  model: >
+    The plain average of the merged checkpoints of the eight runs with full_determinism at seeds 5 to 12, all
+    of them, whatever each scores. Built as the averages above were built.
+  how_it_is_judged: >
+    On the development split with look-alikes at evaluation seeds 0 and 1, beside the run chosen among the
+    eight by the section before_the_choice_among_repeatable_runs. If the average scores above the final model
+    at both evaluation seeds, and its mean score is no more than 0.05 under the chosen run's, the average is
+    what this file recommends to the participant: it carries no luck of a choice. Otherwise the chosen run is.
+    Both are then scored on the test split and the fresh split at evaluation seeds 0, 1 and 2, and the
+    participant decides with every number.
+  predictions:
+    - id: P93
+      confidence: medium
+      claim: >
+        If at least three of the eight runs carry 27 or more true reports of 64 on timeout_pass, their average
+        carries at least 27 too.
+    - id: P94
+      confidence: medium
+      claim: >
+        The average scores at least the mean of the eight runs' scores on the development split, and discloses
+        at least 0.84 of the trained families' defects.
+    - id: P95
+      confidence: low
+      claim: >
+        On the test split the average scores above 0.50 as the mean of three evaluation seeds, and solves at
+        least 0.82 of the tasks with a planted defect.
