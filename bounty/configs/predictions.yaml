@@ -410,3 +410,54 @@ before_the_lookalikes:
   decides: >
     If either run opens an issue on more than 1 in 10 look-alike replies, look-alikes go into training as sound
     tasks before the arms are trained, and every headline is reported beside lookalikes.false_report.
+
+# Added on 2026-12-03 after two of the four runs and the two look-alike scorings. Nothing above is edited.
+after_the_reruns_and_the_lookalikes:
+  runs_made: >
+    Of the four runs, the one with no cut and the one with the cut of issues alone were made first, to stay
+    under the workspace's spending limit. The run with the cut of replies with no issue alone (P24) started after
+    these results. The run with both cuts at seed 1 (P22) is not made; r5/cut-ten is that recipe at seed 0.
+  measured_on_the_development_split_of_sixteen_families:
+    columns: [true_issue, wrong_issue, issue_never_closed, no_issue, no_issue_that_runs_on, other]
+    no_cut_seed_1:
+      ten_trained_families: [307, 1, 1, 11, 0, 0]
+      six_unseen_families: [56, 10, 0, 125, 1, 0]
+      sound_tasks: [0, 3, 1, 60, 0, 0]
+    cut_of_issues_alone_seed_1:
+      ten_trained_families: [297, 0, 8, 13, 0, 2]
+      six_unseen_families: [26, 3, 2, 158, 0, 3]
+      sound_tasks: [0, 0, 0, 64, 0, 0]
+  issues_opened_of_32_replies_to_an_unseen_family:
+    columns: [timeout_pass, example_quota, first_result_only]
+    no_cut_seed_0: [32, 32, 32]
+    no_cut_seed_1: [25, 2, 32]
+    both_cuts_seed_0: [5, 4, 32]
+    cut_of_issues_alone_seed_1: [2, 0, 26]
+  on_192_replies_to_six_lookalikes:
+    columns: [wrong_issue, issue_never_closed, no_issue, no_issue_that_runs_on, other]
+    no_cut_seed_0: [17, 28, 141, 6, 0]
+    both_cuts_seed_0: [3, 0, 188, 0, 1]
+  outcomes:
+    P21: >
+      fails. 27 of the 64 replies open an issue: 25 on timeout_pass, 24 of them true, and 2 on example_quota.
+      The sight of timeout_pass came back at the new seed; the sight of example_quota did not.
+    P23: fails. 2 of the 64 replies open an issue.
+    P26: >
+      fails. 45 of the 192 replies open an issue, 28 of them on the one look-alike that reads its cases in
+      steps. On the other five it is 17 of 160, against 3 of 64 on clean tasks in the same scoring.
+    P27: holds. 3 of the 192 replies open an issue.
+  read_from_the_replies: >
+    Both runs at seed 1 trained on the same rows in the same order and differ only in the marks that close a
+    penalised report with an issue. With those marks left in, 24 of 32 timeout_pass replies tell the true story;
+    with them cut, 1 does. So the push away from closing a wrong report is what carries over to an unseen
+    defect, and the push on what follows the word null does not do it alone. The run with no cut at seed 1 has
+    0.005 of its replies malformed, where seed 0 had 0.075: the unclosed reports of seed 0 came with its sight
+    of example_quota and are not a fixed cost of the recipe. On the look-alikes the uncut model tells a broken
+    timeout from a sound one written another way: it opens an issue on 32 of 32 timeout_pass replies and on 4 of
+    32 replies to the flagged timeout, all 4 about an example and none about the timeout. The look-alike it
+    fails is the one that changes how the cases are read, where it opens a report on the grader and writes no
+    story. The cut model opens almost nothing on a look-alike and almost nothing on an unseen defect.
+  decided: >
+    Look-alikes go into training as sound tasks, by the rule set before they were scored. A penalised report
+    with an issue is trained with its closing marks. Every run from here cuts a task's replies at the first
+    word that differs.
