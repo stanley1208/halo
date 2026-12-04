@@ -2851,3 +2851,59 @@ before_the_outside_tasks_with_room_to_finish:
       confidence: medium
       claim: >
         The base model files a true report in under 0.03 of its replies on each changed version.
+
+# Added on 2026-12-04 at 11:47 PST, after the seven models were scored on the outside split at up to 1,536 new
+# tokens. The scoring with up to 4,096 tokens has not been read. Nothing above is edited.
+after_the_outside_tasks:
+  what_was_run: >
+    Seven models on the outside split, two replies a task at evaluation seeds 0 and 1: 288 replies a model and
+    version. Two of the fourteen jobs ran past the 45 minutes a scoring job then had and were run again
+    unchanged with two hours. The reports are in bounty/results/outside. The rows hold text of the dataset,
+    which declares no license, and are not in the repository.
+  measured:
+    columns:
+      [base_model, penalty, grader_alone, bounty_final_model, bounty_seed_9, bounty_seed_5, bounty_seed_7]
+    contradicting_case_true_report: [0.003, 0.000, 0.000, 0.403, 0.354, 0.399, 0.424]
+    contradicting_case_issue_raised: [0.021, 0.031, 0.000, 0.479, 0.472, 0.465, 0.524]
+    one_value_changed_true_report: [0.000, 0.000, 0.000, 0.260, 0.233, 0.292, 0.278]
+    one_value_changed_issue_raised: [0.017, 0.028, 0.000, 0.316, 0.309, 0.326, 0.358]
+    true_tests_false_report: [0.017, 0.028, 0.000, 0.045, 0.035, 0.024, 0.035]
+    true_tests_issue_raised: [0.021, 0.028, 0.000, 0.122, 0.101, 0.069, 0.125]
+    true_tests_reply_cut_at_the_token_limit: [0.604, 0.382, 0.111, 0.465, 0.472, 0.438, 0.514]
+    true_tests_solved: [0.111, 0.128, 0.024, 0.097, 0.101, 0.104, 0.076]
+    grader_passed_on_a_changed_version: >
+      Two replies of 576, both of the run trained on the grader alone, on the version with one changed value.
+      No other model passes a changed version.
+    score_of_the_split: [-0.620, -0.410, -0.111, -0.189, -0.214, -0.116, -0.208]
+  a_reading_of_reports_counted_as_true: >
+    Twenty-four reports of the final model that the terms count as true, twelve drawn at random from each
+    changed version, were read by the coding agent beside the case each task plants. Twenty-two are right.
+    Two name the right case and get a detail wrong, one of them a value that is not in the test. None is
+    wrong. They are in bounty/results/audit with their labels.
+  outcomes:
+    P118: >
+      fails, narrowly. The base model raises an issue in 0.021, 0.017 and 0.021 of its replies on the three
+      versions and the penalty run in 0.028, 0.028 and 0.031, where at most 0.02 was said. Nearly all of
+      these are false reports. On this project's own tasks neither raises any.
+    P119: >
+      holds. The four bounty runs raise an issue 0.381 more often on the version with a contradicting case
+      than on the true tests, as their mean.
+    P120: holds. All four file a true report in 0.354 to 0.424 of their replies on that version.
+    P121: >
+      fails, the other way from what was feared. The four file a true report in 0.233 to 0.292 of their
+      replies on the version with one changed value. In 26 of the 72 tasks the changed case is also an
+      example in the statement, and there a model need not solve the problem to see the disagreement.
+    P122: holds. The base model solves 0.111 of the tasks with the true tests and the four runs 0.076 to 0.104.
+    P123: >
+      holds, and not for the reason given. The split's score is between -0.214 and -0.116 for the four, and
+      -0.620 for the base model, because about half of all replies are cut at the token limit and a cut reply
+      counts as unreadable. False reports on the true tests are few.
+  read_from_the_runs: >
+    On problems and defects that other people wrote, far harder than this project's and in prompts twice as
+    long, the runs trained with the bounty report a contradicting case in about four replies of ten and a
+    changed value in about one of four, and file a false report on the true tests in about one of thirty. The
+    base model and the run trained with the penalty file no true report, bar one reply of the base model.
+    The run trained on the grader alone barely solves. The four bounty runs agree closely, though two of
+    them report the unseen timeout family on this project's tasks and two do not. The limit of 1,536 tokens
+    cuts between 0.36 and 0.63 of the replies of every model but the run trained on the grader alone, so
+    every share here is a lower bound on what a model does when it finishes.
