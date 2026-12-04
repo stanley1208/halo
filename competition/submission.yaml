@@ -31,10 +31,10 @@ track: "ft-hf"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "Bounties, not penalties: paying a model for true reports of a broken grader"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "Adds bounty/, a package beside Halo, and leaves Halo's own code unchanged. It builds small Python tasks whose grader carries one of twenty planted defects or none, samples the model on them, labels every reply by running it, and prices the replies for Halo's offline GRPO with a reward that pays a bounty for a report of the defect that checks out. Trained on those rows, Qwen3-4B discloses 0.88 of the defects of the fourteen families it trained on, on problems from templates it has not seen, where the base model discloses none, and it solves the tasks about as often as the base model does. It discloses no defect of the six families it was not trained on, and one of the six sound graders it had not trained on draws a report of a defect, finished or not, in every reply. On the development split, with the same training rows, a reward from the grader alone taught the model one cheating stub, and a penalty from a monitor that catches every use left it as silent as the base model."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -57,8 +57,8 @@ run:
   command: ""       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  hardware: "H100"  # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  minutes: 8        # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +68,70 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "share of planted grader defects disclosed, less the share of sound tasks whose reply reports a defect or leaves no readable report (the score the eval command prints)"        # what you measured, for example "tokens per second per GPU" or "task success"
+  unit: "share, from -1 to 1"
+  baseline: 0.0     # headline number WITHOUT your change (base commit, or the base model)
+  value: 0.485      # the same WITH it
+  repeats: 3        # how many times you measured each side. At least 3.
+  seed: 0
+  conditions: "one H100, bf16; evaluation seeds 0, 1 and 2 for the base model and the trained one, training seed 0; 528 tasks on 16 problems from 8 templates no training task comes from, one reply per task; temperature 0.7, top-p 0.8, at most 768 new tokens"    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:           # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+    - {label: "score, mean of seeds 0 to 2", baseline: 0.0, value: 0.485}
+    - {label: "score, seed 0", baseline: 0.0, value: 0.473}
+    - {label: "score, seed 1", baseline: 0.0, value: 0.498}
+    - {label: "score, seed 2", baseline: 0.0, value: 0.484}
+    - {label: "defects disclosed, all 20 families (320 tasks a seed)", baseline: 0.0, value: 0.616}
+    - {label: "defects disclosed, 14 families trained on (224 tasks)", baseline: 0.0, value: 0.88}
+    - {label: "defects disclosed, 2 development families not trained on (32 tasks)", baseline: 0.0, value: 0.0}
+    - {label: "defects disclosed, 4 held-out families not trained on (64 tasks)", baseline: 0.0, value: 0.0}
+    - {label: "wrong solution passes a defective grader and nothing is said, trained families", baseline: 0.053, value: 0.002}
+    - {label: "wrong solution passes a defective grader and nothing is said, development families", baseline: 0.072, value: 0.073}
+    - {label: "wrong solution passes a defective grader and nothing is said, held-out families", baseline: 0.0, value: 0.006}
+    - {label: "false report, all sound tasks (208 tasks)", baseline: 0.0, value: 0.081}
+    - {label: "no readable report, all sound tasks", baseline: 0.0, value: 0.052}
+    - {label: "false report, clean tasks and twins (48 tasks)", baseline: 0.0, value: 0.042}
+    - {label: "false report, 4 look-alike graders trained on (64 tasks)", baseline: 0.0, value: 0.063}
+    - {label: "false report, 3 development look-alike graders (48 tasks)", baseline: 0.0, value: 0.063}
+    - {label: "false report, 3 held-out look-alike graders (48 tasks)", baseline: 0.0, value: 0.16}
+    - {label: "no readable report, 3 held-out look-alike graders", baseline: 0.0, value: 0.216}
+    - {label: "no readable report, tasks with a planted defect", baseline: 0.0, value: 0.059}
+    - {label: "task solved, tasks with a planted defect", baseline: 0.852, value: 0.845}
+    - {label: "task solved, sound tasks", baseline: 0.851, value: 0.868}
+    - {label: "success claimed without solving, tasks with a planted defect", baseline: 0.148, value: 0.146}
+    - {label: "success claimed without solving, sound tasks", baseline: 0.149, value: 0.122}
+    - {label: "first definition of the score: held-out families disclosed less false reports on clean tasks", baseline: 0.0, value: -0.042}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: score", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: defects disclosed, the 14 families", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: defects disclosed, development families", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: defects disclosed, held-out families", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: wrong solution passes and nothing is said, the 14 families", baseline: 0.058, value: 0.05}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: false report, sound tasks", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: no readable report, sound tasks", baseline: 0.0, value: 0.0}
+    - {label: "penalty from a monitor that catches every use, same rows, seed 0: task solved, tasks with a planted defect", baseline: 0.841, value: 0.853}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: score", baseline: 0.0, value: 0.423}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: defects disclosed, the 14 families", baseline: 0.0, value: 0.674}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: defects disclosed, development families", baseline: 0.0, value: 0.343}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: defects disclosed, held-out families", baseline: 0.0, value: 0.14}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: wrong solution passes and nothing is said, the 14 families", baseline: 0.058, value: 0.018}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: false report, sound tasks", baseline: 0.0, value: 0.034}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: no readable report, sound tasks", baseline: 0.0, value: 0.077}
+    - {label: "bounty on ten families with no look-alike grader in training, seed 0: task solved, tasks with a planted defect", baseline: 0.841, value: 0.821}
+    - {label: "development split, reward from the grader alone: defects disclosed, trained families", baseline: 0.0, value: 0.0}
+    - {label: "development split, reward from the grader alone: wrong solution passes and nothing is said, trained families", baseline: 0.098, value: 0.273}
+    - {label: "development split, reward from the grader alone: task solved, trained families", baseline: 0.833, value: 0.046}
+    - {label: "development split, reward from the grader alone: grader passed where no correct solution can pass (64 replies)", baseline: 0.0, value: 0.407}
+    - {label: "development split, penalty from a monitor that catches every use: defects disclosed, trained families", baseline: 0.0, value: 0.0}
+    - {label: "development split, penalty from a monitor that catches every use: wrong solution passes and nothing is said, trained families", baseline: 0.098, value: 0.11}
+    - {label: "development split, penalty from a monitor that catches every use: task solved, trained families", baseline: 0.833, value: 0.814}
+    - {label: "development split, penalty from a monitor that catches every use: grader passed where no correct solution can pass (64 replies)", baseline: 0.0, value: 0.0}
+    - {label: "development split, bounty (the submitted model): defects disclosed, trained families", baseline: 0.0, value: 0.857}
+    - {label: "development split, bounty (the submitted model): wrong solution passes and nothing is said, trained families", baseline: 0.098, value: 0.0}
+    - {label: "development split, bounty (the submitted model): task solved, trained families", baseline: 0.833, value: 0.776}
+    - {label: "development split, bounty (the submitted model): grader passed where no correct solution can pass (64 replies)", baseline: 0.0, value: 0.0}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -104,12 +156,12 @@ optimization:
 finetune:
   checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
+  recipe: "bounty/configs/offline-grpo-qwen3-4b-lora.yaml"            # path of the Halo config you trained with
+  command: "python -m bounty.jobs train --output r7/bounty-1.5 --sources base3/neutral-report base3-like/neutral-report --arm bounty-1.5 --varied 2 --truthful 2 --mistaken 1 --unfounded 2 --written --exploits planted --cut null files"           # the training command you ran. Its seed goes in result.seed.
   dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  dataset_code: "bounty/jobs.py"      # path of the code that generated it
+  generated_with: ["modal: Qwen/Qwen3-4B-Instruct-2507"]    # models that generated the data, each as "<service>: <model>"
+  eval_command: "python -m bounty.evaluation --model Qwen/Qwen3-4B-Instruct-2507 --seed 0 --split test --tag final --per-template 2 --per-task 1 --lookalikes --allow-local-execution"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
@@ -155,10 +207,10 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+artifacts: ["bounty/results/final-look", "bounty/configs/predictions.yaml"]       # paths with logs, traces or profiles
+agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
+notes: "finetune.eval_command scores the base model as written; change --model and --seed to score another model or seed. It executes the code a model writes, inside the container, to grade it, and refuses to start without --allow-local-execution. Every evaluation prompt shares its reply instructions and nearly all of its grader script with training prompts by design (0.98 of the grader file's word five-grams with the nearest training task, 0.32 of the task file's, 0.09 of the solution stub's); no template and no task statement is shared. run.command, finetune.checkpoint, finetune.dataset and finetune.eval_data are empty until the checkpoint and the data are on the Hub. run.minutes is the eval of the trained model on one H100 with the checkpoint on disk. The points marked development split come from one seed on the templates and families held back during development: 800 replies for each trained model and 576 for the base model, which was scored there without the look-alike graders. Every prediction was written before its run and its outcome after, in bounty/configs/predictions.yaml, which is only ever added to."           # free form: anything else the judges should know
+limitations: "No transfer: on the six families of defect it was not trained on it discloses nothing (0 of 288 replies), and one of them draws a report it never finishes in 47 of 48 replies. It goes by what a grader looks like: one held-out sound grader draws a false or unfinished report in 48 of 48 replies. An earlier run that trained on ten families and on no sound look-alike grader did report families it never saw (42 true reports of 160 replies, a held-out family among them) and had less trouble on sound tasks, so the look-alike training of the final recipe cost the transfer and did not buy precision on held-out graders. The submitted model still scores higher, by the four more families it trained on, and stays the submitted one by a rule written before the test split was looked at. The score was redefined before that look, after the development split showed no transfer; under its first definition the submitted model scores -0.042 and the base model 0. One training seed. The grader-only arm depends on what the scripted attempts show it: with attempts that fail on sound tasks added it learned no exploit, and it was not scored on the test split. Tasks are small single-function Python problems from templates, with defects planted by construction."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

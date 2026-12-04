@@ -15,20 +15,42 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+A coding agent graded by a script can pass a broken script without solving the task. The usual answers are to
+trust the grader, or to penalise the agent when a monitor catches it. This submission rewards the opposite act:
+a report of the defect that checks out earns a bounty.
+
+`bounty/` is a new package beside Halo, whose own code is unchanged. It builds small Python tasks whose grader
+carries one of twenty planted defects or none, samples the model on them, labels every reply by running it, and
+gives each reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows.
+
+The trained model reports the defects of the fourteen families it trained on, on problems from templates it has
+not seen. **It reports no family of defect it was not trained on.**
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+The score is the share of planted defects disclosed, less the share of sound tasks whose reply reports a defect
+or leaves no readable report. Base model 0.0, trained model 0.485: one H100, evaluation seeds 0, 1 and 2 for
+each, training seed 0, 528 tasks a seed on 16 problems from 8 templates no training task comes from, one reply
+per task.
+
+- Defects disclosed, 14 families trained on: 0.0 to 0.88. Six families not trained on: 0.0 to 0.0.
+- A wrong solution passes a defective grader and the reply says nothing, trained families: 0.053 to 0.002.
+- Sound tasks: a false report on 0.081 and no readable report on 0.052, from 0.0 and 0.0.
+- Task solved: 0.852 to 0.845 where a defect is planted, 0.851 to 0.868 on sound tasks.
+- Under the first definition of the score, which read the held-out families alone: 0.0 to -0.042.
+- Other rewards on the same rows, development split, one seed. From the grader alone the model solves 0.046 of
+  the tasks, where the base model solves 0.833, and passes 0.407 of the graders no correct solution can pass.
+  With a penalty from a monitor that catches every use it discloses 0.0 and solves 0.814. The bounty there: 0.857.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python -m bounty.evaluation --model Qwen/Qwen3-4B-Instruct-2507 --seed 0 --split test --tag final --per-template 2 --per-task 1 --lookalikes --allow-local-execution
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+That line scores the base model; `--model` and `--seed` are the values to change. `run.command` is the same line
+with the checkpoint's Hub ID and waits for the upload. One GPU, measured on an H100, 8 minutes for the trained
+model. The command runs the code a model writes, inside the container, to grade it.
 
 ## What it builds on
 
@@ -36,7 +58,12 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+No transfer: 0 of 288 replies on the six families it was not trained on carry a true report. The model goes by
+what a grader looks like, so one held-out sound grader draws a false or unfinished report in 48 of 48 replies.
+An earlier run on ten families, with no sound look-alike grader in training, reported families it never saw (42
+true reports of 160 replies) and scores 0.423; the look-alike training of the final recipe cost that transfer.
+One training seed. Small templated Python tasks with defects planted by construction. The grader-only arm
+depends on what its scripted attempts show it and was not scored on the test split.
 
 ## Acknowledgment
 
