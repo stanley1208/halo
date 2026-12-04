@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("modal")
 torch = pytest.importorskip("torch")
+safetensors_torch = pytest.importorskip("safetensors.torch")
 
 from bounty import generation, jobs  # noqa: E402
 from bounty.arms import Arm  # noqa: E402
@@ -451,3 +452,32 @@ def test_the_score_job_returns_the_report_the_evaluation_command_prints(runs_roo
     report = jobs.score.local({"model": checkpoint, "name": "tiny", "seed": 3, "extra": extra})
     stored = json.loads((runs_root / "evals" / "tiny" / "seed-3" / "scores.json").read_text(encoding="utf-8"))
     assert report == stored and (report["seed"], report["score"], report["malformed"]) == (3, -1.0, 1.0)
+
+
+def test_an_average_command_keeps_the_order_of_its_runs():
+    args = jobs.build_parser().parse_args(["average", "--output", "r/mean", "--runs", "r/b", "r/a"])
+    assert jobs.build_job(args) == {"output": "r/mean", "runs": ["r/b", "r/a"]}
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_average_job_writes_a_merged_checkpoint_where_the_score_job_looks(runs_root):
+    for run, value in (("r/a", 1.0), ("r/b", 4.0)):
+        merged = runs_root / run / "merged"
+        merged.mkdir(parents=True)
+        safetensors_torch.save_file({"weight": torch.tensor([value])}, merged / "model.safetensors")
+        (merged / "config.json").write_text("{}", encoding="utf-8")
+    job = {"output": "r/mean", "runs": ["r/a", "r/b"]}
+    summary = jobs.average.local(job)
+    assert summary == {**job, "shards": ["model.safetensors"], "tensors": 1, "tensors_that_differ": 1}
+    assert json.loads((runs_root / "r" / "mean" / "summary.json").read_text(encoding="utf-8")) == summary
+    assert jobs.resolve_model_path("r/mean/merged") == str(runs_root / "r" / "mean" / "merged")
+    assert safetensors_torch.load_file(runs_root / "r" / "mean" / "merged" / "model.safetensors")[
+        "weight"
+    ].tolist() == [2.5]
+    # A second average under the same name replaces the first.
+    assert jobs.average.local(job) == summary and jobs.volume.commits == 2
+    with pytest.raises(ValueError, match="one of its own runs"):
+        jobs.average.local({"output": "r/a", "runs": ["r/a", "r/b"]})
+    assert safetensors_torch.load_file(runs_root / "r" / "a" / "merged" / "model.safetensors")["weight"].tolist() == [
+        1.0
+    ]

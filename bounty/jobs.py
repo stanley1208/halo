@@ -1,6 +1,6 @@
-"""The GPU jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, have it
-write issues in its own words, score a model with the evaluation command, and train with Halo's offline GRPO.
-Each job writes under one Modal Volume and returns a summary. Run as `python -m bounty.jobs` from the repository
+"""The jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, have it
+write issues in its own words, score a model with the evaluation command, train with Halo's offline GRPO, and
+average the checkpoints of several runs. Each job writes under one Modal Volume and returns a summary. Run as `python -m bounty.jobs` from the repository
 root; a job keeps running on Modal if this machine disconnects, and `python -m bounty.jobs result <call id>` reads
 its summary later."""
 
@@ -23,6 +23,7 @@ import yaml
 from bounty import evaluation
 from bounty.arms import Arm, Cut, build_training_rows, load_arm
 from bounty.audit import verify_executor
+from bounty.averages import average_checkpoints
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
 from bounty.datasets import (
     FamilySplit,
@@ -274,6 +275,24 @@ def train(job: dict) -> dict:
     return summary
 
 
+@app.function(**{**resources, "gpu": None, "memory": 65536}, timeout=90 * 60)
+def average(job: dict) -> dict:
+    """Writes the plain average of the merged checkpoints of the train jobs `job["runs"]`, summed in that order,
+    as the merged checkpoint of `job["output"]`, where the score job finds it as it finds a trained run's.
+    Raises when the output is one of the runs. Returns what was averaged and what `average_checkpoints`
+    counted."""
+    if job["output"] in job["runs"]:
+        raise ValueError(f"the average at {job['output']} would replace one of its own runs")
+    out = Path(RUNS_ROOT, job["output"])
+    # An average made earlier under this name would be refused as an output that exists.
+    shutil.rmtree(out / "merged", ignore_errors=True)
+    counted = average_checkpoints([Path(RUNS_ROOT, run, "merged") for run in job["runs"]], out / "merged")
+    summary = {"output": job["output"], "runs": job["runs"], **counted}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    volume.commit()
+    return summary
+
+
 @app.function(**resources, timeout=30 * 60)
 def smoke() -> dict:
     """Twenty steps of the Qwen3-4B LoRA recipe Halo ships, to show that the image trains on this account before
@@ -385,6 +404,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     train_args.add_argument("--deal-seed", type=int, default=0, help="fixes which family keeps which problem")
 
+    average_args = commands.add_parser("average", help="average the merged checkpoints of several train jobs")
+    average_args.add_argument("--output", required=True, help="directory under the Volume's bounty folder")
+    average_args.add_argument("--runs", nargs="+", required=True, help="outputs of train jobs, summed in this order")
+
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
 
     result_args = commands.add_parser("result", help="print the summary of a job started earlier")
@@ -443,6 +466,8 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "planted_per_problem": args.planted_per_problem,
             "deal_seed": args.deal_seed,
         }
+    if args.command == "average":
+        return {"output": args.output, "runs": args.runs}
     return None
 
 
