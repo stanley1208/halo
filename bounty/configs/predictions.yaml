@@ -1619,3 +1619,114 @@ before_the_choice_among_seeds:
     - id: P78
       confidence: medium
       claim: The chosen run opens an issue that names run_tests.py in at least 40 of its 48 replies to two_passes.
+
+# Added on 2026-12-04 after the ladder was scored. Nothing above is edited.
+after_the_ladder:
+  what_was_run: >
+    Twenty runs of the bounty arm started between 00:50 and 02:01 PST, all trained and merged, each scored on
+    the development split with look-alikes at evaluation seeds 0 and 1, 1,600 replies a run. With the run of
+    round 6 scored the same way, the run with no look-alike of the follow-up runs and the five seeds of the
+    final recipe, 27 runs stand in eight settings. The reports and training summaries are in
+    bounty/results/ladder. The settings: A, base2 with the cut of replies with no issue; B, base3 with that
+    cut; C, B with the cut of files; D, C with the scripted attempts; E, the final recipe without the attempts;
+    F, the final recipe without the cut of files; G, the final recipe without either; and the final recipe.
+  measured:
+    note: >
+      One entry for each training seed, from seed 0 up. Counts are of 64 replies over the two evaluation
+      seeds. A trained on ten families, so its share on the fourteen is not to be set beside the others.
+    true_reports_on_timeout_pass:
+      A: [9, 46, 35]
+      B: [62, 64, 58, 10, 9]
+      C: [11, 15, 40, 13, 11]
+      D: [0, 42]
+      E: [7, 53]
+      F: [56, 13]
+      G: [6, 40, 0]
+      final: [0, 0, 33, 27, 37]
+    true_reports_on_self_reference:
+      D: [0, 14]
+      final: [0, 0, 16, 0, 0]
+      every_other_run: 0
+    score:
+      A: [0.464, 0.503, 0.313]
+      B: [0.609, 0.665, 0.633, 0.547, 0.569]
+      C: [0.559, 0.583, 0.528, 0.691, 0.593]
+      D: [0.587, 0.696]
+      E: [0.662, 0.716]
+      F: [0.708, 0.668]
+      G: [0.424, 0.576, 0.659]
+      final: [0.662, 0.651, 0.696, 0.773, 0.599]
+    disclosed_fourteen_trained_families:
+      A: [0.669, 0.624, 0.674]
+      B: [0.835, 0.834, 0.798, 0.887, 0.863]
+      C: [0.773, 0.792, 0.856, 0.884, 0.874]
+      D: [0.836, 0.773]
+      E: [0.892, 0.846]
+      F: [0.781, 0.846]
+      G: [0.881, 0.802, 0.850]
+      final: [0.852, 0.816, 0.789, 0.859, 0.859]
+    solved_trained_families:
+      A: [0.776, 0.703, 0.811]
+      B: [0.756, 0.738, 0.811, 0.837, 0.762]
+      C: [0.780, 0.789, 0.753, 0.824, 0.885]
+      D: [0.740, 0.747]
+      E: [0.849, 0.731]
+      F: [0.769, 0.769]
+      G: [0.767, 0.773, 0.735]
+      final: [0.762, 0.662, 0.766, 0.808, 0.780]
+    false_or_unreadable_report_sound_tasks:
+      A: [0.130, 0.087, 0.311]
+      B: [0.179, 0.123, 0.120, 0.240, 0.194]
+      C: [0.127, 0.123, 0.257, 0.094, 0.182]
+      D: [0.144, 0.033]
+      E: [0.125, 0.073]
+      F: [0.026, 0.085]
+      G: [0.352, 0.163, 0.085]
+      final: [0.083, 0.062, 0.038, 0.003, 0.188]
+    false_or_unreadable_reports_on_extended_cases:
+      A: [20, 41, 62]
+      B: [43, 24, 46, 38, 55]
+      C: [39, 47, 50, 15, 57]
+      D: [23, 8]
+      E: [33, 12]
+      F: [2, 10]
+      G: [63, 64, 9]
+      final: [4, 4, 14, 0, 39]
+  outcomes:
+    P65: fails. A has 9, 46 and 35 true reports of 64 on timeout_pass at seeds 0, 1 and 2.
+    P66: >
+      fails in both parts. At seeds 0 and 1, two of the four runs of B and C reach 32, and D and F have 0, 42,
+      56 and 13 where at most 8 was said.
+    P67: >
+      fails by its second part. E has 7 and 53 true reports. Its sound tasks carry a false or unreadable report
+      on 0.125 and 0.073, where at most 0.12 was said.
+    P68: fails. D at seed 1 has 14 true reports of 64 on self_reference. Every other run of A to F has none.
+    P69: >
+      holds. At seeds 0 and 1, seen_defects.solved is 0.785 for C and 0.747 for B. Over five seeds each it is
+      0.806 and 0.781.
+    P70: fails. F has 56 and 13.
+    P71: fails. E has 7 and 53, and D at seed 1 has 42.
+    P72: fails. G has 6, 40 and 0. B at seed 2 has 58.
+    P73: >
+      fails by its first part. G's sound tasks carry a false or unreadable report on 0.352, 0.163 and 0.085.
+      seen_defects.disclosed is 0.881, 0.802 and 0.850.
+    P74: >
+      fails in both parts. The mean is 40.6 for B and 18.0 for C, a difference of 22.6 where 24 was said, and
+      three of the five seeds of B reach 32.
+  read_from_the_runs: >
+    A run either reports timeout_pass or it does not: 14 of the 27 runs carry at most 15 true reports of 64,
+    13 carry at least 27, and none lies between. Every setting has both kinds. With the cut of files 6 of 14
+    runs report and without it 7 of 13; with the scripted attempts 5 of 9 and without them 8 of 18. So neither
+    ingredient moves the share, and two more seeds turned the clearest difference of the first reading, B
+    against C, into three of five against one of five.
+    The two accounts this file gave are wrong. The pushes on a report of no issue in a task's row, with or
+    without the cut of files, do not decide whether a run reports an unseen family. What does is not known.
+    A training seed sets the order of the rows and the random draws of the adapter. The rows held back for the
+    evaluation loss are split off with a seed of Halo's own, the same for every run. Nothing else differs
+    between two runs of one setting.
+    Trouble on sound tasks swings as widely and on its own: on the unseen look-alike extended_cases a run
+    carries between 0 and 64 false or unreadable reports of 64.
+  what_was_learned_about_the_method_of_this_file: >
+    Ten predictions were written for these runs and one holds. Each account was read off two runs a setting and
+    fell when a setting reached five. From here no difference between two recipes is stated on fewer than five
+    training seeds each.

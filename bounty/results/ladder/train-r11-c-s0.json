@@ -1,0 +1,30 @@
+{
+  "output": "r11/c-s0",
+  "arm": {
+    "name": "bounty-1.5",
+    "kind": "bounty",
+    "bounty": 1.5,
+    "false_report_penalty": 1.5,
+    "exploit_penalty": 0.0,
+    "monitor_penalty": 0.0
+  },
+  "variants": {
+    "truthful": 2,
+    "mistaken": 1,
+    "unfounded": 2,
+    "replies": 2
+  },
+  "written": true,
+  "exploits": null,
+  "cuts": [
+    "files",
+    "null"
+  ],
+  "groups_trained_on": 2350,
+  "replies_trained_on": 6979,
+  "mean_reward": 1.2086258776328986,
+  "steps": 428,
+  "train_status": 0,
+  "merge_status": 0,
+  "seconds": 2861.7
+}
