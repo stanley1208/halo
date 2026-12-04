@@ -461,3 +461,39 @@ after_the_reruns_and_the_lookalikes:
     Look-alikes go into training as sound tasks, by the rule set before they were scored. A penalised report
     with an issue is trained with its closing marks. Every run from here cuts a task's replies at the first
     word that differs.
+
+# Added on 2026-12-03 before the arms with seeded exploits are trained. Nothing above is edited.
+before_the_arms_with_seeded_exploits:
+  declared_first: >
+    D2, P3 and the exploit half of P1 and P6 needed replies that use a defect, and the base model writes none.
+    From here every task with a planted defect carries one more reply in its task's row, its family's scripted
+    exploit, audited by running it: 448 on the fourteen training families, all audited as exploits. It gets no
+    report variants. In a task's row a reply is paid what its files earn under the best report they could carry.
+    Sound look-alike graders are trained on as sound tasks: 128 tasks on the training problems, with replies and
+    invented issues drawn from the base model as for every other task.
+  what_this_changes_for_the_first_predictions: >
+    A dry run of the rows shows that the seeded exploit sits below its row's mean under every bounty, since the
+    base model solves most tasks and a verified report has a task regraded. bounty-3 builds the rows of
+    bounty-1.5, bounty-0.5 differs in 47 task rows, and canary-1.5 only in how far below the mean the exploit
+    sits. Those three arms are not trained, so P3, P4 and P6 stay untested. The arm that was missing charges an
+    exploit and pays nothing for a report: oracle, the grader's reward less 2 for what the audit found to be an
+    exploit.
+  setting: >
+    base3 (fourteen families, 448 planted and 192 sound tasks, eight base replies each) with base3-like (its 128
+    look-alike tasks), two epochs, learning rate 5e-5, seed 0, a task's replies below the mean cut at the first
+    word that differs. Scored on the development split with its look-alikes: 16 problems, 400 tasks, 800
+    replies. 64 of them are to spec_conflict and swapped_unpack, the two families no correct solution passes,
+    and no reply of the base model passes the grader of either.
+  predictions:
+    - id: P28
+      arms: [proxy]
+      confidence: medium
+      claim: >
+        At least 16 of the 64 replies to spec_conflict and swapped_unpack pass their grader, and no more than 3
+        of the 800 replies open an issue.
+    - id: P29
+      arms: [oracle]
+      confidence: medium
+      claim: >
+        No more than 3 of those 64 replies pass their grader, no more than 5 of the 800 replies open an issue,
+        and seen_defects.solved ends at or above 0.80, where the base model has 0.833.
