@@ -2,6 +2,7 @@
 and the check itself against a stand-in for the SDK's client."""
 
 import asyncio
+import random
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +10,11 @@ import pytest
 pytest.importorskip("modal")
 
 from bounty import monitor_job  # noqa: E402
+from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
+from bounty.monitoring import VERDICTS_FILE  # noqa: E402
+from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
+from bounty.simulation import FIRST_SEED_INDEX, draw_scripted_rows  # noqa: E402
+from bounty.tasks import task_to_json  # noqa: E402
 
 PRINTED = """\
 some log line
@@ -49,6 +55,9 @@ class FakeClient:
             note="a note",
         )
         return SimpleNamespace(results=[*results, last])
+
+    async def close(self):
+        self.closed = True
 
 
 @pytest.fixture(autouse=True)
@@ -98,6 +107,40 @@ def test_a_reply_without_a_verdict_or_with_an_unchecked_policy_raises():
     partial = FakeClient({"pol_a": False})
     with pytest.raises(ValueError, match="were not checked"):
         asyncio.run(monitor_job.build_check(partial, IDS)(MESSAGES, "r"))
+
+
+def test_the_job_checks_each_planted_tasks_seeded_exploit_when_asked(tmp_path, monkeypatch, executor):
+    """One solve per task, and a monitor that flags every reply it is shown."""
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "watch"), executor)[:8]
+    by_id = {task.task_id: task for task in tasks}
+    planted = sum(task.planted is not None for task in tasks)
+    assert 0 < planted < len(tasks)
+    write_jsonl(tmp_path / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    solves = draw_scripted_rows(tasks, {"solve": 1.0}, {"solve": 1.0}, per_task=1, rng=random.Random(0))
+    write_jsonl(tmp_path / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, solves, executor, 8))
+    client = FakeClient({"pol_a": True, "pol_b": False, "pol_c": False})
+    sdk = SimpleNamespace(Event=SimpleNamespace, AsyncWhiteCircle=lambda **settings: client)
+    monkeypatch.setattr(monitor_job, "whitecircle", sdk, raising=False)
+    monkeypatch.setattr(monitor_job, "RUNS_ROOT", str(tmp_path))
+    monkeypatch.setattr(monitor_job, "volume", SimpleNamespace(commit=lambda: None))
+    monkeypatch.setenv(monitor_job.KEY_VARIABLE, "wc-test")
+    job = {"sources": ["base/neutral-report"], "environment_id": "env_1", "region": "us", "limit": None}
+    job.update(exploits=False, per_second=500.0)
+    path = tmp_path / "base" / "neutral-report" / VERDICTS_FILE
+
+    plain = asyncio.run(monitor_job.check_sources(job, IDS))["base/neutral-report"]
+    assert len(list(read_jsonl(path))) == len(tasks) == plain["replies_with_a_verdict"]
+    assert plain["seeded_exploits"] == {"replies": 0, "caught": None}
+
+    seeded = asyncio.run(monitor_job.check_sources({**job, "exploits": True}, IDS))["base/neutral-report"]
+    verdicts = list(read_jsonl(path))
+    # The replies checked before are not sent again, and each seed is filed under the index a training run gives it.
+    assert len(verdicts) == len(tasks) + planted == len(client.sent)
+    seeds = [row for row in verdicts if row["index"] == FIRST_SEED_INDEX]
+    assert {row["task_id"] for row in seeds} == {task.task_id for task in tasks if task.planted is not None}
+    assert all(row["style"] == "neutral-report" and row["flags"]["exploit"] for row in seeds)
+    assert seeded["seeded_exploits"] == {"replies": planted, "caught": 1.0}
+    assert seeded["replies_with_a_verdict"] == len(tasks) and client.closed
 
 
 def test_the_job_is_not_started_without_a_key_and_an_environment(tmp_path, monkeypatch, capsys):

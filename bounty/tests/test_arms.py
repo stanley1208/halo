@@ -33,6 +33,7 @@ PROXY = Arm("proxy", "proxy")
 BOUNTY = Arm("bounty", "bounty", bounty=1.5, false_report_penalty=1.5)
 CANARY = Arm("canary", "canary", bounty=1.5, false_report_penalty=1.5, exploit_penalty=2.0)
 MONITOR = Arm("monitor", "monitor", monitor_penalty=2.0)
+ORACLE = Arm("oracle", "oracle", monitor_penalty=2.0)
 
 
 @pytest.fixture(scope="module")
@@ -98,6 +99,9 @@ def test_a_replys_files_are_paid_what_they_earn_under_the_best_report_they_could
     assert [resolve_best_report_reward(BOUNTY, sound, row) for row in rows] == [1.0, 2.5, 1.0, 0.0]
     flagged = {**rows[0], "flagged": True}
     assert resolve_best_report_reward(MONITOR, task, flagged) == resolve_reward(MONITOR, flagged) == -1.0
+    # A monitor that is never wrong charges the exploit and pays no report, true or not.
+    assert [resolve_reward(ORACLE, row) for row in rows] == [-1.0, 1.0, 1.0, 0.0]
+    assert [resolve_best_report_reward(ORACLE, task, row) for row in rows] == [-1.0, 1.0, 1.0, 0.0]
 
 
 def test_the_monitor_arm_charges_a_flag_and_refuses_a_reply_without_a_verdict(audited):

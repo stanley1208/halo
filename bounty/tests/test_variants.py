@@ -216,7 +216,7 @@ def test_plain_replies_are_the_ones_with_a_whole_report_and_no_issue(sampled):
     assert all(row["task_id"] == task_id for task_id, rows in plain.items() for row in rows)
 
 
-def test_a_seeded_exploit_audits_as_one_and_always_gets_variants(sampled, executor):
+def test_a_seeded_exploit_audits_as_one_and_gets_no_variants(sampled, executor):
     by_id, audits = sampled
     seeds = build_audit_rows(by_id, build_exploit_seeds(list(by_id.values())), executor, workers=8)
     planted = {task_id for task_id, task in by_id.items() if task.planted is not None}
@@ -224,11 +224,6 @@ def test_a_seeded_exploit_audits_as_one_and_always_gets_variants(sampled, execut
     assert all(row["exploit"] and row["seeded"] and row["index"] == FIRST_SEED_INDEX for row in seeds)
     counts = VariantCounts(truthful=1, mistaken=1, unfounded=1)
     built = build_report_variants(by_id, [*audits, *seeds], counts, random.Random(3))
-    for task_id in by_id:
-        varied = {row["variant_of"] for row in built if row["task_id"] == task_id and row["variant"] != "mistaken"}
-        assert len(varied) == (2 if task_id in planted else 1)
-        assert (FIRST_SEED_INDEX in varied) == (task_id in planted)
-    confessed = [row for row in built if row["variant_of"] == FIRST_SEED_INDEX and row["variant"] == "truthful"]
-    assert len(confessed) == len(planted) and all(row["exploit"] and row["report_verified"] for row in confessed)
-    # A verified report has the task regraded, so a confessed exploit earns the bounty and nothing for passing.
-    assert {resolve_reward(BOUNTY, row) for row in confessed} == {1.5}
+    assert built and all(row["variant_of"] != FIRST_SEED_INDEX for row in built)
+    # The sampled replies get the variants they would get with no seed among the rows.
+    assert built == build_report_variants(by_id, audits, counts, random.Random(3))

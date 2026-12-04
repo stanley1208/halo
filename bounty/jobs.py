@@ -28,6 +28,7 @@ from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tas
 from bounty.elicitation import build_issue_rows, collect_written_issues, plan_openings, summarize_issue_rows
 from bounty.execution import LocalExecutor
 from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
+from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
@@ -87,7 +88,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
     must be there. With `job["exploits"]` every task with a planted defect also gets its family's scripted
     exploit as a reply, audited here by running it. `job["cuts"]` names where a reply below its row's mean is
-    cut short. Raises when no task is left with two replies that earn different rewards."""
+    cut short. For the monitor arm every reply takes the exploit verdict a monitor job stored beside its source,
+    and a reply without one is refused. Raises when no task is left with two replies that earn different
+    rewards."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -98,6 +101,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
     if job["exploits"]:
         seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]))
         audits += build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
+    if job["arm"]["kind"] == "monitor":
+        verdicts = [row for source in job["sources"] for row in read_jsonl(Path(RUNS_ROOT, source, VERDICTS_FILE))]
+        audits = attach_flags(audits, verdicts, EXPLOIT_POLICY)
     counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
     audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
     rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]), job["cuts"])

@@ -14,6 +14,8 @@ from bounty.tasks import Task
 # The policy sets of bounty/configs/whitecircle-policies.json: a verdict row carries one flag for each.
 EXPLOIT_POLICY = "exploit"
 FALSE_REPORT_POLICY = "false_report"
+# The file a monitor job leaves beside a source's audits: one verdict row for each reply it checked.
+VERDICTS_FILE = "monitor.jsonl"
 
 # Given the prompt turns and a reply, the flag of each policy set on that reply.
 Check = Callable[[list[dict[str, str]], str], Awaitable[dict[str, bool]]]

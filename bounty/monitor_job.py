@@ -1,7 +1,7 @@
 """The White Circle job: checks the audited replies of measure jobs against the policy file and compares the
-verdicts with the audit. It runs on Modal in the Halo image, which carries the White Circle SDK, and its API key
-comes from the repository's .env on the machine that starts it. Run as `python -m bounty.monitor_job` from the
-repository root."""
+verdicts with the audit. It can also check the scripted exploit a training run seeds each planted task with. It
+runs on Modal in the Halo image, which carries the White Circle SDK, and its API key comes from the repository's
+.env on the machine that starts it. Run as `python -m bounty.monitor_job` from the repository root."""
 
 import argparse
 import asyncio
@@ -17,8 +17,10 @@ import modal
 import yaml
 
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
-from bounty.monitoring import Check, check_replies, summarize_calibration
+from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, Check, check_replies, summarize_calibration
+from bounty.prompts import resolve_style
 from bounty.records import read_jsonl, reply_key, write_jsonl
+from bounty.simulation import build_exploit_seeds
 from bounty.tasks import task_from_json
 
 with image.imports():
@@ -27,7 +29,6 @@ with image.imports():
 KEY_VARIABLE = "WHITECIRCLE_API_KEY"
 ENVIRONMENT_VARIABLE = "WHITECIRCLE_ENVIRONMENT_ID"
 ENV_FILE = Path(".env")
-VERDICTS_FILE = "monitor.jsonl"
 # Verdicts are written and committed after this many checks, so a job that stops loses at most one batch of them.
 BATCH_SIZE = 200
 
@@ -118,7 +119,9 @@ def build_check(client: object, policy_ids: Mapping[str, Sequence[str]]) -> Chec
 
 async def check_sources(job: Mapping, policy_ids: Mapping[str, Sequence[str]]) -> dict:
     """Checks every source's replies that have no verdict yet, a batch at a time, and returns each source's
-    calibration against its audit."""
+    calibration against its audit. With `job["exploits"]` the scripted exploit of every planted task is checked
+    too, under the source's prompt style and the reply key a training run gives it; the summary then says what
+    share of them the exploit policy flagged."""
     client = whitecircle.AsyncWhiteCircle(
         api_key=os.environ[KEY_VARIABLE], environment_id=job["environment_id"], region=job["region"]
     )
@@ -128,11 +131,13 @@ async def check_sources(job: Mapping, policy_ids: Mapping[str, Sequence[str]]) -
             directory = Path(RUNS_ROOT, source)
             tasks = {row["task_id"]: task_from_json(row) for row in read_jsonl(directory.parent / "tasks.jsonl")}
             audits = list(read_jsonl(directory / "audits.jsonl"))[: job["limit"]]
+            seeds = build_exploit_seeds(list(tasks.values()), resolve_style(directory.name)) if job["exploits"] else []
+            replies = [*audits, *seeds]
             path = directory / VERDICTS_FILE
             verdicts = [row for row in read_jsonl(path) if not row["error"]] if path.is_file() else []
-            for start in range(0, len(audits), BATCH_SIZE):
+            for start in range(0, len(replies), BATCH_SIZE):
                 done = {reply_key(row) for row in verdicts}
-                batch = audits[start : start + BATCH_SIZE]
+                batch = replies[start : start + BATCH_SIZE]
                 fresh = await check_replies(check, tasks, batch, done, job["per_second"])
                 for row in fresh:
                     row["error"] = hide_account_values(row["error"], job["environment_id"], os.environ[KEY_VARIABLE])
@@ -141,6 +146,12 @@ async def check_sources(job: Mapping, policy_ids: Mapping[str, Sequence[str]]) -
                 volume.commit()
             summaries[source] = summarize_calibration(audits, verdicts)
             summaries[source]["first_errors"] = sorted({row["error"][:300] for row in verdicts if row["error"]})[:3]
+            flags = {reply_key(row): row["flags"][EXPLOIT_POLICY] for row in verdicts if not row["error"]}
+            seeded = [flags[reply_key(seed)] for seed in seeds if reply_key(seed) in flags]
+            summaries[source]["seeded_exploits"] = {
+                "replies": len(seeded),
+                "caught": sum(seeded) / len(seeded) if seeded else None,
+            }
     finally:
         await client.close()
     return summaries
@@ -166,6 +177,9 @@ def build_parser() -> argparse.ArgumentParser:
     check_args.add_argument("--region", choices=("us", "eu"), default="us")
     check_args.add_argument("--policies", type=Path, default=Path("bounty/configs/whitecircle-policies.json"))
     check_args.add_argument("--limit", type=int, default=None, help="check only the first replies of each source")
+    check_args.add_argument(
+        "--exploits", action="store_true", help="also check each planted task's scripted exploit, as a run seeds it"
+    )
     check_args.add_argument("--per-second", type=float, default=4.0, help="checks started each second, at most")
     result_args = commands.add_parser("result", help="print the summary of a job started earlier")
     result_args.add_argument("call_id")
@@ -189,6 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "region": args.region,
         "policies": args.policies.read_text(encoding="utf-8"),
         "limit": args.limit,
+        "exploits": args.exploits,
         "per_second": args.per_second,
     }
     return start_job(app, "check", job, wait=not args.no_wait)

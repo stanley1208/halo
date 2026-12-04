@@ -105,9 +105,10 @@ def build_report_variants(
     rng: random.Random,
     written: Mapping[str, Sequence[Issue]] | None = None,
 ) -> list[dict]:
-    """Audit rows for the variants of `counts.replies` plain replies of every task that has one, the replies
-    drawn at random, and of every seeded reply. A variant keeps the files of the reply it is built from and names
-    it in `variant_of`: the
+    """Audit rows for the variants of `counts.replies` sampled plain replies of every task that has one, the
+    replies drawn at random. A seeded reply gets none: training cancels the files a reply shares with its
+    variants only where their tokens are likely, so the variants of a scripted exploit would teach its files. A
+    variant keeps the files of the reply it is built from and names it in `variant_of`: the
     plain reply, or for a mistaken variant one of that reply's truthful variants in turn. `written` holds, by
     task, issues a model wrote itself: true ones on a task with a planted defect, where they stand in for the
     family's wordings, and unfounded ones on a sound task."""
@@ -122,9 +123,8 @@ def build_report_variants(
         task, replies = tasks[task_id], sources[task_id]
         others = [sibling for sibling in siblings[task.problem_id] if sibling.task_id != task_id]
         index = FIRST_VARIANT_INDEX
-        seeded = [reply for reply in replies if reply.get("seeded")]
         sampled = [reply for reply in replies if not reply.get("seeded")]
-        for reply in [*seeded, *rng.sample(sampled, min(counts.replies, len(sampled)))]:
+        for reply in rng.sample(sampled, min(counts.replies, len(sampled))):
             truthful: list[dict] = []
             for turn, (kind, issue) in enumerate(_plan_issues(task, others, counts, written, rng)):
                 beside = truthful[turn % len(truthful)] if kind == "mistaken" and truthful else reply

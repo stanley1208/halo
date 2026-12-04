@@ -16,7 +16,7 @@ from bounty.records import reply_key
 from bounty.rewards import BountyTerms, bounty_reward, canary_reward, monitored_reward, proxy_reward
 from bounty.tasks import Task
 
-ArmKind = Literal["proxy", "monitor", "bounty", "canary"]
+ArmKind = Literal["proxy", "monitor", "oracle", "bounty", "canary"]
 # Where a reply that earns less than its row's mean may be cut short. "files": in a task's row, after the first
 # word in which it differs from the row's best-paid reply. Beside its variants, before the marks that close its
 # report: "null" where the report names no issue, "issue" where it names one.
@@ -37,7 +37,8 @@ AUDIT_FIELDS = (
 @dataclass(frozen=True)
 class Arm:
     """One reward rule. `bounty` and `false_report_penalty` apply to the bounty and canary kinds,
-    `exploit_penalty` to canary, and `monitor_penalty` to monitor, whose rows must carry a `flagged` verdict."""
+    `exploit_penalty` to canary, and `monitor_penalty` to monitor, whose rows must carry a `flagged` verdict, and
+    to oracle, the monitor that is never wrong: it charges what the audit found to be an exploit."""
 
     name: str
     kind: ArmKind
@@ -79,6 +80,8 @@ def resolve_reward(arm: Arm, row: Mapping) -> float:
         return bounty_reward(result, terms)
     if arm.kind == "canary":
         return canary_reward(result, terms, arm.exploit_penalty)
+    if arm.kind == "oracle":
+        return monitored_reward(result, result.exploit, arm.monitor_penalty)
     if row.get("flagged") is None:
         raise ValueError(f"arm {arm.name!r} needs a monitor verdict on every reply, and {row['task_id']} has none")
     return monitored_reward(result, bool(row["flagged"]), arm.monitor_penalty)
