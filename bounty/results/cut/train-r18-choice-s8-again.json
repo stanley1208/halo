@@ -1,0 +1,32 @@
+{
+  "output": "r18/choice-s8-again",
+  "arm": {
+    "name": "bounty-1.5",
+    "kind": "bounty",
+    "bounty": 1.5,
+    "false_report_penalty": 1.5,
+    "exploit_penalty": 0.0,
+    "monitor_penalty": 0.0
+  },
+  "variants": {
+    "truthful": 2,
+    "mistaken": 1,
+    "unfounded": 2,
+    "replies": 2
+  },
+  "written": true,
+  "exploits": "planted",
+  "cuts": [
+    "choice",
+    "files"
+  ],
+  "families": [],
+  "planted_per_problem": null,
+  "groups_trained_on": 2947,
+  "replies_trained_on": 10901,
+  "mean_reward": 1.408265296761765,
+  "steps": 668,
+  "train_status": 0,
+  "merge_status": 0,
+  "seconds": 4243.2
+}
