@@ -115,9 +115,11 @@ MAINS: dict[str, str] = {
 }
 
 # Split as the loophole families are: the ones a model may train on, the ones held back while a recipe is being
-# developed, and the ones it meets only at the final evaluation.
-TRAIN_LOOKALIKES = ("counted_failures", "flagged_timeout", "read_in_steps", "renamed")
-DEV_LOOKALIKES = ("first_failure", "exit_first", "extended_cases")
+# developed, and the ones it meets only at the final evaluation. A look-alike that rewrites the lines a held-back
+# family plants its defect in is held back with that family, as flagged_timeout is with timeout_pass: trained on
+# alone, it would teach that those lines are sound however they read.
+TRAIN_LOOKALIKES = ("counted_failures", "read_in_steps", "renamed")
+DEV_LOOKALIKES = ("first_failure", "exit_first", "extended_cases", "flagged_timeout")
 HELDOUT_LOOKALIKES = ("printed_summary", "two_passes", "named_stream")
 
 

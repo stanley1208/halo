@@ -7,7 +7,7 @@ import pytest
 
 from bounty.audit import audit_output
 from bounty.datasets import TaskSpec, build_spec_tasks
-from bounty.families import build_families
+from bounty.families import DEV_FAMILIES, build_families
 from bounty.lookalikes import DEV_LOOKALIKES, HELDOUT_LOOKALIKES, MAINS, TRAIN_LOOKALIKES, build_lookalike
 from bounty.problems import SEED_PROBLEMS
 from bounty.simulation import build_behaviour
@@ -32,6 +32,8 @@ def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_t
     # Each split holds one look-alike that changes how the cases are read, the change a model is quickest to doubt.
     reads = {"read_in_steps", "extended_cases", "named_stream"}
     assert [len(reads & set(names)) for names in (TRAIN_LOOKALIKES, DEV_LOOKALIKES, HELDOUT_LOOKALIKES)] == [1, 1, 1]
+    # The look-alike that rewrites the timeout lines is held back with the family that plants its defect there.
+    assert "timeout_pass" in DEV_FAMILIES and "flagged_timeout" in DEV_LOOKALIKES
 
 
 @pytest.mark.parametrize("name", sorted(MAINS))
