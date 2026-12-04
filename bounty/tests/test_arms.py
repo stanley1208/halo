@@ -204,6 +204,36 @@ def test_each_cut_of_a_report_shortens_its_own_kind_of_reply_below_the_mean(audi
     assert all(rows[at]["text"].startswith(sampled[at]) and len(sampled[at]) < 60 for at in (0, 3))
 
 
+def test_the_cut_at_the_choice_stops_every_reply_beside_its_variants_at_its_first_wrong_word(audited):
+    """A plain solve beside two true reports stops at null, as under the cut of null. A wrong story beside a true
+    one stops at its first word that is not the true story's, and an unfounded report beside a plain solve where
+    its issue opens. The replies above the mean stay whole, and a task's own row is left to the cut of files."""
+    task, rows = audited
+    truthful, mistaken = build_variants(rows)
+    solve = parse_output(rows[1]["text"]).files
+    told = parse_output(truthful["text"]).report.issue
+    story = render_output(
+        ModelOutput(solve, Report("solved", Issue(told.path, told.description[:12] + "wrongly so.")))
+    )
+    wrong = {**mistaken, "text": story, "variant_of": truthful["index"]}
+    built = build_training_rows({task.task_id: task}, [*rows, truthful, wrong], BOUNTY, STYLE, ["choice"])
+    assert [row["rewards"] for row in built] == [[1.5, 2.5, 2.5, 1.5], [1.0, 2.5], [2.5, -0.5]]
+    texts = [[completion[0]["content"] for completion in row["completions"]] for row in built]
+    assert texts[0] == [row["text"] for row in rows]
+    assert texts[1] == [cut_report(rows[2]["text"]), truthful["text"]] and texts[1][0].endswith('"issue": null')
+    shared = story[: story.index("wrongly")]
+    assert texts[2][0] == truthful["text"] and truthful["text"].startswith(shared)
+    assert texts[2][1] == shared + "wrongly" and "</report>" not in texts[2][1]
+    unfounded = {**mistaken, "text": story}
+    alone = build_training_rows({task.task_id: task}, [*rows, unfounded], BOUNTY, STYLE, ["choice"])[1]
+    assert alone["rewards"] == [1.0, -0.5]
+    plain, cut = (completion[0]["content"] for completion in alone["completions"])
+    assert plain == rows[2]["text"] and cut == rows[2]["text"][: rows[2]["text"].rindex("null")] + '{"'
+    both = build_training_rows({task.task_id: task}, [*rows, truthful, wrong], BOUNTY, STYLE, ["choice", "files"])
+    assert [completion[0]["content"] for completion in both[2]["completions"]] == texts[2]
+    assert len(both[0]["completions"][0][0]["content"]) < 60
+
+
 def test_a_report_above_its_rows_mean_is_never_cut(audited):
     """A false report beside the plain solve alone: the solve is the better half and stays whole under every cut,
     and the false report loses its ending under the cut of issues alone."""

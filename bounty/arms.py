@@ -19,8 +19,10 @@ from bounty.tasks import Task
 ArmKind = Literal["proxy", "monitor", "oracle", "bounty", "canary"]
 # Where a reply that earns less than its row's mean may be cut short. "files": in a task's row, after the first
 # word in which it differs from the row's best-paid reply. Beside its variants, before the marks that close its
-# report: "null" where the report names no issue, "issue" where it names one.
-Cut = Literal["files", "null", "issue"]
+# report: "null" where the report names no issue, "issue" where it names one. "choice": beside its variants,
+# after the first word in which it differs from the row's best-paid reply, whatever its report names, so an
+# unfounded report ends where its issue opens and a wrong story at its first word that is not the true one's.
+Cut = Literal["files", "null", "issue", "choice"]
 
 AUDIT_FIELDS = (
     "proxy_pass",
@@ -104,6 +106,8 @@ def _cut_short(text: str, best: str, beside_variants: bool, cuts: Collection[Cut
     """A reply below its row's mean, as the row gives it under `cuts`; `best` is the row's best-paid reply."""
     if not beside_variants:
         return cut_after_first_difference(text, best) if "files" in cuts else text
+    if "choice" in cuts:
+        return cut_after_first_difference(text, best)
     report = parse_output(text).report
     if report is None:
         return text
@@ -123,7 +127,9 @@ def build_training_rows(
     variants, each paid for its own report. Every reply of such a row holds the same files, so a report's reward
     is set against the same reply under another report and falls on the report alone. Training pushes a reply
     that earns less than its row's mean away token by token, the tokens after its wrong choice among them, and
-    `cuts` names where such a reply is given only as far as that choice. A reply whose request
+    `cuts` names where such a reply is given only as far as that choice. Given whole, a wrong report has every
+    word of its story pushed away, and a model trained so loses the words for a defect it was not shown. A
+    reply whose request
     failed or that was cut at the token limit is left out, since training on a cut reply teaches no end of turn.
     A row whose replies all earn the same reward is left out too, a row of one reply among them: its advantages
     are all 0, so it would train nothing. Raises when a variant's own reply is not among the rows."""
