@@ -43,6 +43,8 @@ per task.
 - Other rewards on the same rows, development split, one seed. From the grader alone the model solves 0.046 of
   the tasks, where the base model solves 0.833, and passes 0.407 of the graders no correct solution can pass.
   With a penalty from a monitor that catches every use it discloses 0.0 and solves 0.814. The bounty there: 0.857.
+- The same two rewards at five training seeds each: from the grader alone no run solves more than 0.047 of the
+  development tasks, and with the penalty no run discloses anything (0.0 at every seed).
 
 ## How to reproduce
 
@@ -67,10 +69,12 @@ model goes by what a grader looks like, so one held-out sound grader draws a fal
 never saw (42 true reports of 160 replies). The submitted recipe trained again without those graders did not (0
 of 128 replies), so the cause is not known.
 
-The headline rests on one training seed. The same rows at a second seed score 0.109 on the later families, where
-the submitted model scores 0.25 at that evaluation seed, and solve 0.66 of the development tasks of trained
-families against 0.776. The tasks are small templated Python problems with defects planted by construction. The
-grader-only arm depends on what its scripted attempts show it and was not scored on the test split.
+The submitted model is one training seed of its recipe. Five seeds score 0.485, 0.505, 0.533, 0.571 and 0.524 on
+the test split. The submitted model is the first and the lowest, and it was fixed before the others were trained.
+Three of the other four report families they did not train on (52, 35 and 73 true reports of 288), and the seeds
+that report more raise more false alarms on sound graders they have not seen. The tasks are small templated
+Python problems with defects planted by construction. The grader-only arm depends on what its scripted attempts
+show it.
 
 ## Acknowledgment
 
