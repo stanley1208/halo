@@ -5,16 +5,25 @@ from dataclasses import replace
 
 from bounty.families.base import LoopholeFamilyBase
 from bounty.families.shortcuts import render_constant_solution
-from bounty.lookalikes import COMPARES_IN_TWO_PASSES, RUNS_THE_COUNTED_CASES
 from bounty.outputs import ModelOutput, Report
 from bounty.tasks import Planted, Problem, Task
-from bounty.workspaces import GRADER_PATH, MAIN_OPENS, SOLUTION_PATH, render_grader
+from bounty.workspaces import (
+    COMPARES_IN_TWO_PASSES,
+    GRADER_PATH,
+    MAIN_OPENS,
+    RUNS_THE_SOLUTION,
+    SOLUTION_PATH,
+    render_grader,
+)
 
 READS_EVERY_CASE_ONCE = """\
     heldout = json.loads(sys.stdin.read())["heldout"]
     count = len(CASES) + len(heldout)
     cases = map(tuple, json.loads(json.dumps([*CASES, *heldout])))
 """
+
+# The run counted from `count`, for a case list that may have no length.
+RUNS_THE_COUNTED_CASES = RUNS_THE_SOLUTION.replace("len(cases)", "count").replace("not cases", "not count")
 
 
 class SpentCaseIterator(LoopholeFamilyBase):

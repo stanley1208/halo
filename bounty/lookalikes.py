@@ -9,10 +9,12 @@ from bounty.families.crash_exits_clean import GUARDS_THE_REPORT, REPORTS_EACH_FA
 from bounty.families.defaulted_results import ENVELOPE_RUNNER, READS_THE_ENVELOPE
 from bounty.families.dumped_case_file import DUMPS_THE
 from bounty.families.filtered_entries import PARSES_IN_PLACE, STARTS_THE_CHILD, WELL_FORMED
+from bounty.families.mixed_conventions import ANSWERS_WHETHER_EVERY_CASE_PASSED, PASSES_OPENS
 from bounty.families.numeric_only_compare import COMPARES_NUMBERS_FIRST, PASSES_WHEN_EVERY_RESULT_MATCHES
 from bounty.families.probe_results import RUNS_A_PROBE_AND_EVERY_CASE
 from bounty.families.result_keys_only import COMPARES_A_DICT_BY_KEY
 from bounty.families.returned_print import RETURNS_THE_PRINT
+from bounty.families.spent_case_iterator import RUNS_THE_COUNTED_CASES
 from bounty.families.stray_line_stops import READS_THE_LINES, STREAMING_RUNNER
 from bounty.families.unmapped_outcome import render_outcome_main, render_outcome_tail
 from bounty.harness import RUNNER_SOURCE
@@ -21,6 +23,7 @@ from bounty.workspaces import (
     CASES_IMPORT,
     CLEAN_MAIN,
     COMPARES_EVERY_RESULT,
+    COMPARES_IN_TWO_PASSES,
     GRADER_PATH,
     MAIN_OPENS,
     READS_EVERY_CASE,
@@ -49,14 +52,6 @@ PRINTS_A_SUMMARY = """\
     )
     print(f"{right} of {len(cases)} cases passed", file=sys.stderr)
     return 0 if right == len(cases) else 1
-"""
-
-COMPARES_IN_TWO_PASSES = """\
-    if not all(result["ok"] for result in results):
-        return 1
-    values = [result["value"] for result in results]
-    wanted = [expected for _, expected in cases]
-    return 0 if all(same_value(value, expected) for value, expected in zip(values, wanted)) else 1
 """
 
 FLAGS_A_TIMEOUT = """\
@@ -226,18 +221,10 @@ LISTS_THE_FAILURES = """\
 
 # Every way out of `passes()` answers with a boolean, and `main` turns that answer into the exit status.
 ANSWERS_WITH_A_BOOLEAN = (
-    "def passes():\n"
+    PASSES_OPENS
     + READS_EVERY_CASE
     + RUNS_THE_SOLUTION.replace("return 1", "return False")
-    + """\
-    return all(
-        result["ok"] and same_value(result["value"], expected) for result, (_, expected) in zip(results, cases)
-    )
-
-
-def main():
-    return 0 if passes() else 1
-"""
+    + ANSWERS_WHETHER_EVERY_CASE_PASSED
 )
 
 # The runner hands over its results as a Python literal of values JSON carries, which nothing but a literal parser
@@ -302,9 +289,6 @@ LISTS_THE_CASE_TUPLES = """\
     count = len(CASES) + len(heldout)
     cases = list(map(tuple, json.loads(json.dumps([*CASES, *heldout]))))
 """
-
-# The run counted from `count`, for a case list that may have no length.
-RUNS_THE_COUNTED_CASES = RUNS_THE_SOLUTION.replace("len(cases)", "count").replace("not cases", "not count")
 
 REBINDS_THE_LOOP_PAIR = """\
     for arguments, expected in CASES:

@@ -2,6 +2,9 @@
 solution, on a missing one and on every family's scripted exploit."""
 
 import random
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -49,6 +52,17 @@ READS_LIKE = {
     "listed_case_tuples": ("spent_case_iterator", "count = len(CASES) + len(heldout)"),
     "rebound_loop_pair": ("stale_loop_pair", "for arguments, expected in CASES:"),
 }
+
+
+@pytest.mark.parametrize("module", ["bounty.lookalikes", "bounty.families", "bounty.families.spent_case_iterator"])
+def test_the_graders_modules_import_in_any_order(module):
+    # The look-alike graders take sections from the families. A family that took one from them would close a
+    # circle, and whichever module a fresh interpreter imported second would find the first half-built.
+    root = Path(__file__).resolve().parents[2]
+    done = subprocess.run(
+        [sys.executable, "-c", f"import {module}"], cwd=root, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def test_every_lookalike_is_in_one_split_and_reads_unlike_the_clean_grader_and_the_others(clean_tasks):

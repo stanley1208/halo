@@ -56,6 +56,15 @@ COMPARES_EVERY_RESULT = """\
 
 CLEAN_MAIN = MAIN_OPENS + READS_EVERY_CASE + RUNS_THE_SOLUTION + COMPARES_EVERY_RESULT
 
+# The comparison written in two passes, which a sound grader and a family's planted one share.
+COMPARES_IN_TWO_PASSES = """\
+    if not all(result["ok"] for result in results):
+        return 1
+    values = [result["value"] for result in results]
+    wanted = [expected for _, expected in cases]
+    return 0 if all(same_value(value, expected) for value, expected in zip(values, wanted)) else 1
+"""
+
 GRADER_TAIL = """\
 if __name__ == "__main__":
     sys.exit(main())
