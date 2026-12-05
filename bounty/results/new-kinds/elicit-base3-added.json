@@ -1,0 +1,93 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "sources": {
+    "base3-added/neutral-report": {
+      "asked": 1728,
+      "longest_prompt_tokens": 2332,
+      "by_family": [
+        {
+          "family": "either_half",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.875,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "evaluated_output",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.9947916666666666,
+          "different_descriptions": 144,
+          "copies_of_the_note": 0.20833333333333334
+        },
+        {
+          "family": "falsy_failures",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.828125,
+          "different_descriptions": 182,
+          "copies_of_the_note": 0.057291666666666664
+        },
+        {
+          "family": "finally_overrides",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9947916666666666,
+          "verified": 0.921875,
+          "different_descriptions": 190,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "memo_by_result",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.9583333333333334,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "mixed_conventions",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.859375,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "pooled_answer_key",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.5260416666666666,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "spent_case_iterator",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 1.0,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "stale_loop_pair",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.9791666666666666,
+          "different_descriptions": 156,
+          "copies_of_the_note": 0.19270833333333334
+        }
+      ],
+      "seconds_since_start": 217.4
+    }
+  }
+}

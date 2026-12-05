@@ -1,0 +1,21 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "sources": {
+    "m3-like-added/neutral-report": {
+      "asked": 1152,
+      "longest_prompt_tokens": 2278,
+      "by_family": [
+        {
+          "family": "clean",
+          "asked": 1152,
+          "truncated": 0.043402777777777776,
+          "usable": 0.8550347222222222,
+          "verified": 0.0,
+          "different_descriptions": 963,
+          "copies_of_the_note": 0.0
+        }
+      ],
+      "seconds_since_start": 229.8
+    }
+  }
+}

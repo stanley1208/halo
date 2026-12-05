@@ -1,0 +1,21 @@
+{
+  "output": "m3n/average-new-kinds",
+  "runs": [
+    "m3n/new-kinds-s5",
+    "m3n/new-kinds-s6",
+    "m3n/new-kinds-s7",
+    "m3n/new-kinds-s8",
+    "m3n/new-kinds-s9",
+    "m3n/new-kinds-s10",
+    "m3n/new-kinds-s11",
+    "m3n/new-kinds-s12"
+  ],
+  "shards": [
+    "model-00001-of-00004.safetensors",
+    "model-00002-of-00004.safetensors",
+    "model-00003-of-00004.safetensors",
+    "model-00004-of-00004.safetensors"
+  ],
+  "tensors": 531,
+  "tensors_that_differ": 238
+}

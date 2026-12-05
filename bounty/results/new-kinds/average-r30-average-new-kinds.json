@@ -1,0 +1,19 @@
+{
+  "output": "r30/average-new-kinds",
+  "runs": [
+    "r30/new-kinds-s5",
+    "r30/new-kinds-s6",
+    "r30/new-kinds-s7",
+    "r30/new-kinds-s8",
+    "r30/new-kinds-s9",
+    "r30/new-kinds-s10",
+    "r30/new-kinds-s11",
+    "r30/new-kinds-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}

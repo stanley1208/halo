@@ -1,0 +1,27 @@
+{
+  "model": "m3n/average-new-kinds/merged",
+  "maths_gsm8k": [
+    278,
+    300
+  ],
+  "knowledge_mmlu": [
+    219,
+    300
+  ],
+  "instructions": [
+    49,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 2,
+    "lower": 10,
+    "json": 10,
+    "lines": 9,
+    "yesno": 8,
+    "ending": 10
+  },
+  "tool_calls": [
+    40,
+    40
+  ]
+}
