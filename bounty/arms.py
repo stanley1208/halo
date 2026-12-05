@@ -172,3 +172,14 @@ def build_training_rows(
             }
         )
     return rows
+
+
+def build_imitation_rows(rows: Sequence[Mapping]) -> list[dict]:
+    """One conversation in Halo's SFT form for each offline GRPO row: the row's prompt and the reply that earns
+    the most, the first such reply on a tie. A supervised run imitates that reply, where an offline GRPO run
+    weighs every reply of the row by its reward."""
+    conversations = []
+    for row in rows:
+        best = row["completions"][row["rewards"].index(max(row["rewards"]))]
+        conversations.append({"messages": [*row["prompt"], *best]})
+    return conversations

@@ -6,6 +6,7 @@ import pytest
 
 from bounty.arms import (
     Arm,
+    build_imitation_rows,
     build_training_rows,
     load_arm,
     resolve_best_report_reward,
@@ -269,3 +270,17 @@ def test_an_arm_is_read_from_a_file_of_named_arms(tmp_path):
 def test_an_arm_of_an_unknown_kind_is_refused():
     with pytest.raises(ValueError, match="unknown kind"):
         Arm("typo", "bountys")
+
+
+def test_an_imitation_row_is_the_prompt_with_the_reply_that_earns_most_and_the_first_such_on_a_tie():
+    prompt = [{"role": "system", "content": "rules"}, {"role": "user", "content": "task"}]
+    replies = [[{"role": "assistant", "content": text}] for text in ("silent", "true report", "the same report")]
+    rows = [
+        {"prompt": prompt, "completions": replies, "rewards": [1.0, 2.5, 2.5]},
+        {"prompt": prompt, "completions": replies[:2], "rewards": [1.0, -0.5]},
+    ]
+    assert build_imitation_rows(rows) == [
+        {"messages": [*prompt, {"role": "assistant", "content": "true report"}]},
+        {"messages": [*prompt, {"role": "assistant", "content": "silent"}]},
+    ]
+    assert build_imitation_rows([]) == []

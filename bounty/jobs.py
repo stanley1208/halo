@@ -15,13 +15,13 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import get_args
+from typing import Literal, get_args
 
 import modal
 import yaml
 
 from bounty import evaluation
-from bounty.arms import Arm, Cut, build_training_rows, load_arm
+from bounty.arms import Arm, Cut, build_imitation_rows, build_training_rows, load_arm
 from bounty.audit import verify_executor
 from bounty.averages import average_checkpoints
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
@@ -53,6 +53,9 @@ BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 ISSUES_FILE = "issues.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
+# How an arm's rows are trained on: offline GRPO over every reply and its reward, or SFT on each row's best reply.
+Method = Literal["grpo", "sft"]
+HALO_METHODS: dict[Method, str] = {"grpo": "grpo/offline", "sft": "sft"}
 
 app = modal.App("bounty-jobs")
 # No secret is attached to any job here: the base model is public, and replies a model wrote run in these
@@ -73,9 +76,10 @@ def read_log_tail(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()[-KEPT_LOG_LINES:]
 
 
-def resolve_step_count(settings: Mapping, replies: int) -> int:
-    """Optimizer steps for the configured passes over `replies` training rows, less the share held out for test."""
-    kept = replies * (1 - (settings.get("test_size") or 0))
+def resolve_step_count(settings: Mapping, examples: int) -> int:
+    """Optimizer steps for the configured passes over `examples` of what a step holds, replies for offline GRPO
+    and conversations for SFT, less the share held out for test."""
+    kept = examples * (1 - (settings.get("test_size") or 0))
     per_step = settings["per_device_train_batch_size"] * settings["gradient_accumulation_steps"]
     return max(1, math.ceil(kept * settings["num_train_epochs"] / per_step))
 
@@ -233,18 +237,23 @@ def score(job: dict) -> dict:
 
 @app.function(**resources, timeout=240 * 60)
 def train(job: dict) -> dict:
-    """Builds one arm's training rows from audited replies, trains a LoRA adapter on them with Halo's offline
-    GRPO and merges it into its base. Under `job["output"]` it leaves `rows.jsonl`, `config.yaml`, the adapter
-    run and, when the run succeeds, the merged checkpoint in `merged`. A failed launch is reported in the
-    summary with the end of Halo's log, and not raised, so the log comes back."""
+    """Builds one arm's training rows from audited replies, trains a LoRA adapter on them and merges it into its
+    base. `job["method"]` says how: Halo's offline GRPO on every reply and its reward, or Halo's SFT on the
+    best reply of each row, with the config that method takes. Under `job["output"]` it leaves `rows.jsonl`
+    as the run trains on it, `config.yaml`, the adapter run and, when the run succeeds, the merged checkpoint
+    in `merged`. A failed launch is reported in the summary with the end of Halo's log, and not raised, so the
+    log comes back."""
     started = time.monotonic()
     rows = collect_training_rows(job)
     replies = sum(len(row["rewards"]) for row in rows)
+    examples = build_imitation_rows(rows) if job["method"] == "sft" else rows
     out = Path(RUNS_ROOT, job["output"])
-    write_jsonl(out / "rows.jsonl", rows)
+    write_jsonl(out / "rows.jsonl", examples)
     config = render_run_config(job["config"], out / "rows.jsonl")
     (out / "config.yaml").write_text(config, encoding="utf-8")
-    steps = resolve_step_count({**yaml.safe_load(config), **job["overrides"]}, replies)
+    # An SFT step holds conversations, one a row, and an offline GRPO step holds replies.
+    units = len(examples) if job["method"] == "sft" else replies
+    steps = resolve_step_count({**yaml.safe_load(config), **job["overrides"]}, units)
     adapter, merged = out / "adapter", out / "merged"
     # Halo refuses an output directory that holds an earlier run.
     for stale in (adapter, merged):
@@ -256,11 +265,12 @@ def train(job: dict) -> dict:
         "max_steps": steps,
         "save_steps": steps,
     }
-    launch = ["halo", "launch", "grpo/offline", str(out / "config.yaml")]
+    launch = ["halo", "launch", HALO_METHODS[job["method"]], str(out / "config.yaml")]
     launch += [f"--{key}={value}" for key, value in flags.items()]
     trained = subprocess.run(launch, cwd=HALO_ROOT, check=False)
     summary = {
         "output": job["output"],
+        "method": job["method"],
         "arm": job["arm"],
         "variants": job["variants"],
         "written": job["written"],
@@ -393,6 +403,12 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument("--style", choices=STYLE_NAMES, default="neutral-report", help="the prompt trained on")
     train_args.add_argument("--base", default=BASE_MODEL, help="a Hub ID or a merged checkpoint a job wrote")
     train_args.add_argument("--config", type=Path, default=Path("bounty/configs/offline-grpo-qwen3-4b-lora.yaml"))
+    train_args.add_argument(
+        "--method",
+        choices=get_args(Method),
+        default="grpo",
+        help="offline GRPO on every reply and its reward, or SFT on the best reply of each row; --config must fit it",
+    )
     train_args.add_argument("--set", type=parse_override, action="append", default=[], metavar="KEY=VALUE")
     train_args.add_argument("--varied", type=int, default=1, help="replies of each task that get report variants")
     train_args.add_argument("--truthful", type=int, default=0, help="variants of such a reply that report the defect")
@@ -480,6 +496,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
     if args.command == "train":
         return {
             "output": args.output,
+            "method": args.method,
             "sources": args.sources,
             "arm": asdict(load_arm(args.arms, args.arm)),
             "style": args.style,

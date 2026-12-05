@@ -7,6 +7,7 @@ import json
 import random
 from dataclasses import asdict
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -76,6 +77,21 @@ def test_the_ministral_recipe_is_the_qwen_one_but_for_the_model_and_what_its_fam
     assert jobs.yaml.safe_load(jobs.render_run_config(other, rows))["dataset"] == [rows.as_posix()]
 
 
+def test_the_sft_recipe_shares_the_adapter_rate_batch_and_passes_of_the_grpo_one():
+    first = jobs.yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
+    other = RECIPE.with_name("sft-qwen3-4b-lora.yaml").read_text(encoding="utf-8")
+    second = jobs.yaml.safe_load(other)
+    shared = ("model_name_or_path", "lora_r", "lora_alpha", "lora_target_modules", "per_device_train_batch_size")
+    shared += ("gradient_accumulation_steps", "num_train_epochs", "learning_rate", "weight_decay", "warmup_steps")
+    assert all(first[key] == second[key] for key in shared) and second["train_on_completions_only"] is True
+    assert second["max_length"] == first["max_prompt_length"] + first["max_completion_length"]
+    rows = Path("/mnt/halo/bounty/run/rows.jsonl")
+    assert jobs.yaml.safe_load(jobs.render_run_config(other, rows))["dataset"] == [rows.as_posix()]
+    # 2,981 conversations step 183 times where their 10,990 replies step 674 times.
+    assert (jobs.resolve_step_count(second, 2981), jobs.resolve_step_count(first, 10990)) == (183, 674)
+    assert set(jobs.HALO_METHODS) == set(get_args(jobs.Method))
+
+
 def test_the_recipes_passes_over_the_kept_rows_give_the_step_count():
     settings = jobs.yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
     assert (settings["per_device_train_batch_size"], settings["gradient_accumulation_steps"]) == (8, 4)
@@ -119,6 +135,9 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
     assert job["exploits"] is None and job["cuts"] == []
+    assert job["method"] == "grpo"
+    supervised = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--method", "sft"]))
+    assert supervised["method"] == "sft"
     assert (job["families"], job["planted_per_problem"], job["deal_seed"]) == ([], None, 0)
     assert job["lookalikes_per_problem"] is None
     dealt = ["--families", "type_only", "any_case", "--planted-per-problem", "1", "--deal-seed", "3"]
@@ -130,7 +149,7 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
     assert seeded_job["written"] is True and seeded_job["exploits"] == "planted"
     assert seeded_job["cuts"] == ["files", "null"]
-    for refused in (["--cut", "path"], ["--exploits", "sound"], ["--families", "any_cases"]):
+    for refused in (["--cut", "path"], ["--exploits", "sound"], ["--families", "any_cases"], ["--method", "dpo"]):
         with pytest.raises(SystemExit):
             jobs.build_parser().parse_args([*arguments, *refused])
     assert job["config"] == RECIPE.read_text(encoding="utf-8") and job["base"] == jobs.BASE_MODEL
