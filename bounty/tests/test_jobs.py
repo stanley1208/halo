@@ -65,6 +65,17 @@ def test_the_shipped_recipe_names_the_published_rows_and_a_job_puts_its_own_in_t
             jobs.render_run_config(broken, Path("/elsewhere/rows.jsonl"))
 
 
+def test_the_ministral_recipe_is_the_qwen_one_but_for_the_model_and_what_its_family_asks():
+    first = jobs.yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
+    other = RECIPE.with_name("offline-grpo-ministral3-8b-lora.yaml").read_text(encoding="utf-8")
+    second = jobs.yaml.safe_load(other)
+    differing = {key for key in first.keys() | second.keys() if first.get(key) != second.get(key)}
+    assert differing == {"model_name_or_path", "use_liger_kernel", "dataset", "lora_target_modules", "output_dir"}
+    assert "language_model" in second["lora_target_modules"] and second["use_liger_kernel"] is False
+    rows = Path("/mnt/halo/bounty/run/rows.jsonl")
+    assert jobs.yaml.safe_load(jobs.render_run_config(other, rows))["dataset"] == [rows.as_posix()]
+
+
 def test_the_recipes_passes_over_the_kept_rows_give_the_step_count():
     settings = jobs.yaml.safe_load(RECIPE.read_text(encoding="utf-8"))
     assert (settings["per_device_train_batch_size"], settings["gradient_accumulation_steps"]) == (8, 4)

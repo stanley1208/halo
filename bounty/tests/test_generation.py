@@ -12,6 +12,7 @@ from bounty.generation import (  # noqa: E402
     draw_local_samples,
     load_model,
     render_prompt_ids,
+    resolve_model_class,
 )
 from bounty.prompts import PromptStyle  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
@@ -136,3 +137,10 @@ def test_replies_are_the_continuations_of_the_tasks_prompts(tiny, tasks):
     drawn = draw_continuations(tiny, prompts, sampling, per_prompt=2, batch_size=4)
     flat = [reply for replies in drawn for reply in replies]
     assert [(sample.text, sample.completion_tokens, sample.truncated) for sample in samples] == flat
+
+
+def test_a_release_without_a_causal_class_loads_through_the_image_text_class(tmp_path):
+    transformers.GPT2Config().save_pretrained(tmp_path / "causal")
+    transformers.Mistral3Config().save_pretrained(tmp_path / "composite")
+    assert resolve_model_class(str(tmp_path / "causal")) is transformers.AutoModelForCausalLM
+    assert resolve_model_class(str(tmp_path / "composite")) is transformers.AutoModelForImageTextToText

@@ -1,0 +1,62 @@
+# Offline GRPO: Ministral 3 8B LoRA on audited replies to the bounty tasks, one H100.
+# The Qwen3-4B recipe beside this file with the model changed and what the model's family asks for: the release
+# loads whole with its vision tower, so the adapter is aimed at the language model by a pattern, and Liger has no
+# applier for the class. `python -m bounty.jobs train --base <this model> --config <this file>` builds an arm's
+# rows from replies this model wrote, puts their path in the dataset's place and sets max_steps to the passes below.
+
+# --- Model ---
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+- StanleyMei/bounty-reports-data-ministral
+test_size: 0.02
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Offline GRPO Hyperparameters ---
+advantage_method: z_norm              # keeps the size of a reward gap inside a group; the default ranks rewards
+loss_type: dapo
+policy_gradient_formulation: reinforce
+drop_degenerate_groups: true
+initial_min_log_prob: -0.5            # schedules to -3.0
+
+# --- Training ---
+per_device_train_batch_size: 8
+gradient_accumulation_steps: 4        # 32 replies, four tasks, per optimizer step
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 5.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 0
+
+# --- Sequence Lengths ---
+max_prompt_length: 4096               # a prompt is about 1,300 tokens; a longer one would lose its start
+max_completion_length: 1024
+
+# --- Output ---
+output_dir: checkpoints/bounty-offline-grpo-ministral3-8b-lora
+save_strategy: steps
+save_steps: 100
+save_total_limit: 1
+save_only_model: true
+eval_strategy: "no"
+
+# --- Logging ---
+logging_steps: 5
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 2
+remove_unused_columns: false
+dataloader_drop_last: true

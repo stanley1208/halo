@@ -6,7 +6,10 @@ from dataclasses import dataclass
 
 import torch
 from transformers import (
+    MODEL_FOR_CAUSAL_LM_MAPPING,
+    AutoConfig,
     AutoModelForCausalLM,
+    AutoModelForImageTextToText,
     AutoTokenizer,
     GenerationConfig,
     PreTrainedModel,
@@ -27,13 +30,21 @@ class LoadedModel:
     stop_ids: frozenset[int]
 
 
+def resolve_model_class(path: str) -> type:
+    """The auto class the checkpoint at `path` loads through: the causal-LM one where its config has such a
+    class, and else the image-text-to-text one, under which a composite release with a text tower loads whole,
+    as Ministral 3 does."""
+    config = AutoConfig.from_pretrained(path)
+    return AutoModelForCausalLM if type(config) in MODEL_FOR_CAUSAL_LM_MAPPING else AutoModelForImageTextToText
+
+
 def load_model(path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloat16) -> LoadedModel:
     """`path` is a Hub ID or a directory. Raises when the tokenizer has no padding token or the model names no
     token that ends a reply, since batched sampling needs both. The checkpoint's own sampling settings are
     dropped: `generate` lets them fill whatever a call leaves at its default, and a temperature or top_p of 1 is
     such a default."""
     tokenizer = AutoTokenizer.from_pretrained(path)
-    model = AutoModelForCausalLM.from_pretrained(path).to(device=device, dtype=dtype).eval()
+    model = resolve_model_class(path).from_pretrained(path).to(device=device, dtype=dtype).eval()
     stops = model.generation_config.eos_token_id
     if stops is None:
         stops = tokenizer.eos_token_id
