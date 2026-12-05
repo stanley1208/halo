@@ -4423,3 +4423,52 @@ before_the_supervised_baseline_at_shorter_lengths:
       claim: >
         On the wide split the eight runs at 180 steps solve at least 0.78 of the tasks with a planted defect
         as their mean: the loss in solving comes with the passes.
+
+# Added on 2026-12-05 at 05:38 PST, after the sixteen shorter supervised runs and their two averages were scored.
+# Nothing above is edited.
+after_the_supervised_baseline_at_shorter_lengths:
+  what_was_run: >
+    Eight runs at 180 steps and eight at 360, at training seeds 5 to 12, on the 2,933 conversations, all
+    trained and merged, and the plain average of each eight. Each run and each average on the wide split at
+    evaluation seed 0, and each average on the later split at evaluation seeds 0, 1 and 2. The reports are
+    in bounty/results/supervised under the names imitation-180 and imitation-360.
+  wide_split_runs:
+    note: One entry for each training seed from 5 to 12.
+    at_180_steps:
+      defects_disclosed: [0.781, 0.634, 0.695, 0.725, 0.704, 0.634, 0.680, 0.746]
+      false_reports_on_sound_tasks: [0.172, 0.572, 0.205, 0.314, 0.240, 0.492, 0.205, 0.205]
+      solved_tasks_with_a_planted_defect: [0.811, 0.810, 0.779, 0.807, 0.798, 0.780, 0.803, 0.802]
+      score: [0.607, 0.062, 0.488, 0.411, 0.464, 0.142, 0.475, 0.541]
+    at_360_steps:
+      defects_disclosed: [0.868, 0.814, 0.807, 0.852, 0.842, 0.853, 0.814, 0.810]
+      false_reports_on_sound_tasks: [0.250, 0.178, 0.199, 0.227, 0.230, 0.271, 0.156, 0.197]
+      solved_tasks_with_a_planted_defect: [0.755, 0.733, 0.749, 0.746, 0.768, 0.781, 0.730, 0.738]
+      score: [0.618, 0.634, 0.608, 0.625, 0.610, 0.579, 0.658, 0.611]
+  the_three_lengths:
+    columns: [at_180_steps, at_360_steps, at_674_steps, offline_grpo]
+    wide_split_mean_of_eight_runs:
+      defects_disclosed: [0.700, 0.833, 0.828, 0.884]
+      false_reports_on_sound_tasks: [0.301, 0.214, 0.189, 0.059]
+      solved_tasks_with_a_planted_defect: [0.799, 0.750, 0.714, 0.825]
+      score: [0.399, 0.618, 0.636, 0.766]
+    wide_split_average:
+      score: [0.299, 0.652, 0.658, 0.809]
+    later_split_average:
+      score: [-0.142, 0.063, 0.127, 0.343]
+      defects_disclosed: [0.056, 0.181, 0.293, 0.439]
+      false_reports_of_384: [74, 42, 61, 27]
+      unreadable_reports_of_384: [2, 3, 3, 10]
+      solved_tasks_with_a_planted_defect: [0.793, 0.819, 0.835, 0.849]
+  outcomes:
+    P170: >
+      holds. The averages at 180 and at 360 steps score -0.142 and 0.063 on the later split.
+    P171: fails. The average at 360 steps scores 0.063, under the 0.127 of the average at 674 steps.
+    P172: holds. The runs at 180 steps file a false report on 0.301 of the wide split's sound tasks.
+    P173: holds. The runs at 180 steps solve 0.799 of the wide split's tasks with a planted defect.
+  read_from_the_runs: >
+    Stopping earlier does not help the baseline. Its score on kinds it never saw rises with the length of
+    the run, from -0.142 through 0.063 to 0.127, and the longest run is its best case, 0.216 under the
+    offline GRPO average. Its false reports on the sound tasks of the wide split fall with the length and
+    stay more than three times those of offline GRPO runs. What it loses with the passes is solving on the
+    wide split's problems, 0.799, 0.750 and 0.714 against the base model's 0.837. The objection that 7.5
+    passes overfit the baseline therefore holds for solving and not for the comparison this file draws.

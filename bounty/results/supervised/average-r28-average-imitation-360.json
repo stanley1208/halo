@@ -1,0 +1,19 @@
+{
+  "output": "r28/average-imitation-360",
+  "runs": [
+    "r28/imitation-360-s5",
+    "r28/imitation-360-s6",
+    "r28/imitation-360-s7",
+    "r28/imitation-360-s8",
+    "r28/imitation-360-s9",
+    "r28/imitation-360-s10",
+    "r28/imitation-360-s11",
+    "r28/imitation-360-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
