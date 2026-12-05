@@ -1,0 +1,19 @@
+{
+  "output": "r25/average-alike13",
+  "runs": [
+    "r25/alike13-s5",
+    "r25/alike13-s6",
+    "r25/alike13-s7",
+    "r25/alike13-s8",
+    "r25/alike13-s9",
+    "r25/alike13-s10",
+    "r25/alike13-s11",
+    "r25/alike13-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
