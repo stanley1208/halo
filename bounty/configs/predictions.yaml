@@ -4988,3 +4988,84 @@ before_reports_that_carry_a_proof:
     under the terms and under the reading in pairs. The first sealed split is spent and serves as a
     development split for this. The recipe, the models and the predictions are written before the draw of
     the second pool.
+
+# Added on 2026-12-05 at 11:34 PST, before the draw of the second pool was run and while its kinds were being
+# built. The Ministral runs of the recipe with the new kinds had not been scored. Nothing above is edited.
+before_the_second_draw:
+  what_is_known: >
+    The Qwen average of the recipe with the new kinds scores -0.125 on the first sealed split, where the
+    base model scores 0.000, so no Qwen candidate is recommended over the others there. Its paired
+    difference is 0.245, against 0.141 and 0.171 for the averages with four and thirteen look-alike
+    graders. On the kinds it trains on it scores 0.929 on the later split and 0.805 on the wide split, and
+    on the true tests of the outside split it files 18 false reports in 288 replies. These and the
+    Ministral scores are recorded in full once every candidate is scored.
+  the_recipe_with_more_pairs: >
+    Fixed before the draw so that it cannot be fitted to the sealed half. It trains on the 39 families of
+    the recipe with the new kinds, the ten families of the first sealed split and the families of the
+    second pool that the draw does not seal, with the 25 look-alike graders of that recipe, the ten of the
+    first sealed split and those of the added families. The number of tasks a family stays about the
+    recipe's: with F families and G look-alike graders, each of the 32 training problems keeps
+    round(14 F / 39) tasks with a planted defect and round(4 G / 25) look-alike tasks, dealt evenly with
+    deal seed 0, which is 21 and 7 if the pool keeps its nineteen kinds. The base model is sampled on the
+    new tasks and writes issues for them as for the others. Everything else is the recipe: the bounty of
+    1.5, the same variants and cuts, full_determinism at training seeds 5 to 12, and the plain average of
+    the eight runs. The runs are r32/pairs-s5 to s12 and the average r32/average-pairs.
+  the_recipe_with_proofs: >
+    The same tasks, dealt the same way, under the proof judge and the prompt that asks for a proof, as
+    before_reports_that_carry_a_proof describes. What that section leaves open is fixed by the code as it
+    is built and is recorded before any such run is trained. The runs are r33/proof-s5 to s12 and the
+    average r33/average-proof.
+  scored_on_the_second_sealed_split: >
+    At evaluation seeds 0, 1 and 2, four problems a template and one reply a task. Under the terms: the
+    Qwen base model, the averages with four and thirteen look-alike graders, the average of the recipe
+    with the new kinds, the average of the recipe with more pairs and its eight runs, and for Ministral
+    the base model and its two averages. Under the proof judge: the average of the recipe with proofs
+    and its eight runs, and the Qwen base model. The reading in pairs is given for every one of them.
+  the_rule: >
+    For Qwen this file recommends the candidate with the highest score on the second sealed split, each
+    under the judge it was trained for. The candidates are the average of the recipe with the new kinds,
+    the average of the recipe with more pairs and the average of the recipe with proofs. A candidate is
+    passed over when it solves fewer of the split's tasks with a planted defect than the base model by
+    more than 0.03, or answers fewer of the 700 items of the general check right by more than 14. Where
+    two candidates are within 0.02 of each other, the one with fewer false or unreadable reports on the
+    split's sound tasks is taken. The base model a candidate is set against is the base model under the
+    candidate's own judge and prompt. If no candidate scores above it, none is recommended over the
+    others. A score under the proof judge and a score under the terms are not the same measurement, and
+    the report says which is which.
+  predictions:
+    - id: P194
+      confidence: high
+      claim: The Qwen base model scores between -0.03 and 0.01 on the second sealed split under the terms.
+    - id: P195
+      confidence: medium
+      claim: >
+        The average of the recipe with the new kinds scores below zero on the second sealed split, as it
+        does on the first.
+    - id: P196
+      confidence: medium
+      claim: >
+        The average of the recipe with more pairs has a higher paired difference on the second sealed
+        split than the average of the recipe with the new kinds has there.
+    - id: P197
+      confidence: low
+      claim: The average of the recipe with more pairs scores above zero on the second sealed split.
+    - id: P198
+      confidence: medium
+      claim: >
+        The average of the recipe with more pairs files a false or unreadable report on a smaller share
+        of the split's sound tasks than the average of the recipe with the new kinds.
+    - id: P199
+      confidence: low
+      claim: >
+        The average of the recipe with proofs scores above zero on the second sealed split under the
+        proof judge.
+    - id: P200
+      confidence: medium
+      claim: >
+        Of the issues the average of the recipe with proofs raises on the split's tasks with a planted
+        defect, more than half carry a valid proof.
+    - id: P201
+      confidence: low
+      claim: >
+        The average of the recipe with proofs has a higher paired difference on the second sealed split
+        than the average of the recipe with more pairs.
