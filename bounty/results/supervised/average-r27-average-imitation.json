@@ -1,0 +1,19 @@
+{
+  "output": "r27/average-imitation",
+  "runs": [
+    "r27/imitation-s5",
+    "r27/imitation-s6",
+    "r27/imitation-s7",
+    "r27/imitation-s8",
+    "r27/imitation-s9",
+    "r27/imitation-s10",
+    "r27/imitation-s11",
+    "r27/imitation-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
