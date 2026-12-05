@@ -1,0 +1,19 @@
+{
+  "output": "r24/average-proxy-all",
+  "runs": [
+    "r24/proxy-all-s5",
+    "r24/proxy-all-s6",
+    "r24/proxy-all-s7",
+    "r24/proxy-all-s8",
+    "r24/proxy-all-s9",
+    "r24/proxy-all-s10",
+    "r24/proxy-all-s11",
+    "r24/proxy-all-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
