@@ -1,0 +1,19 @@
+{
+  "output": "r26/average-sft-short",
+  "runs": [
+    "r26/sft-short-s5",
+    "r26/sft-short-s6",
+    "r26/sft-short-s7",
+    "r26/sft-short-s8",
+    "r26/sft-short-s9",
+    "r26/sft-short-s10",
+    "r26/sft-short-s11",
+    "r26/sft-short-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}
