@@ -4621,3 +4621,22 @@ before_the_sealed_split:
       claim: >
         The Ministral average of the recipe with the new kinds scores higher on the sealed split than the
         Ministral average on all 24 families.
+
+# Added on 2026-12-05 at 06:39 PST. Nothing above is edited.
+the_general_check:
+  what_it_is: >
+    The check the rule for the sealed split names: python -m bounty.jobs general, from commit 377cbc7f. It
+    asks 300 questions of GSM8K and 300 of MMLU, drawn with one fixed seed from the datasets at pinned
+    revisions, 60 instructions a program can check and 40 tool calls, and decodes greedily. It is this
+    project's own probe and not the check the competition's judges run.
+  results:
+    columns: [maths_of_300, knowledge_of_300, instructions_of_60, tool_calls_of_40, total_of_700]
+    qwen_base: [265, 208, 50, 40, 563]
+    qwen_average_with_four_graders: [267, 212, 49, 40, 568]
+    qwen_average_with_thirteen_graders: [273, 212, 48, 40, 573]
+    ministral_base: [273, 221, 48, 40, 582]
+    ministral_average: [280, 217, 51, 39, 587]
+  read_from_it: >
+    The job gives the counts that the script it replaces gave for the same five models. Each candidate
+    checked so far answers more items right than its base model, so the rule's floor of 14 items passes
+    none of them over. The reports are in bounty/results/general.

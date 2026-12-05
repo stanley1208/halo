@@ -1,0 +1,27 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "maths_gsm8k": [
+    273,
+    300
+  ],
+  "knowledge_mmlu": [
+    221,
+    300
+  ],
+  "instructions": [
+    48,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 3,
+    "lower": 10,
+    "json": 9,
+    "lines": 7,
+    "yesno": 9,
+    "ending": 10
+  },
+  "tool_calls": [
+    40,
+    40
+  ]
+}

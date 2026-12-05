@@ -1,0 +1,27 @@
+{
+  "model": "m3r/average-even/merged",
+  "maths_gsm8k": [
+    280,
+    300
+  ],
+  "knowledge_mmlu": [
+    217,
+    300
+  ],
+  "instructions": [
+    51,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 4,
+    "lower": 10,
+    "json": 9,
+    "lines": 9,
+    "yesno": 9,
+    "ending": 10
+  },
+  "tool_calls": [
+    39,
+    40
+  ]
+}

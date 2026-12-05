@@ -1,0 +1,27 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "maths_gsm8k": [
+    265,
+    300
+  ],
+  "knowledge_mmlu": [
+    208,
+    300
+  ],
+  "instructions": [
+    50,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 6,
+    "lower": 9,
+    "json": 10,
+    "lines": 10,
+    "yesno": 5,
+    "ending": 10
+  },
+  "tool_calls": [
+    40,
+    40
+  ]
+}
