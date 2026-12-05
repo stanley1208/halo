@@ -5199,3 +5199,25 @@ after_the_first_sealed_split:
     kinds and more pairs in training raised the Qwen paired difference and lowered the Ministral one, so
     they are no remedy shown yet. The recipe with more pairs and the recipe with proofs are judged on the
     second sealed split.
+
+# Added on 2026-12-05 at 12:54 PST, while the first run under the proof judge was building its rows and before any
+# model trained under it existed. Nothing above is edited.
+a_second_reading_under_the_proof_judge:
+  why: >
+    A proof can be run before anyone reads the report it comes with. A grading service that asks for
+    proofs would do so and would file only the reports whose proof passes, as a bounty programme files a
+    report only with a working demonstration. Then a report that is filed is true, and what a model adds
+    is how often it finds a proof that works.
+  the_reading: >
+    For a model scored under the proof judge, beside the score that counts every issue: the share of the
+    split's planted defects for which the reply's proof is valid, less the share of sound tasks whose
+    reply is unreadable, with no charge for an issue whose proof fails. And the precision of its attempts:
+    of the issues it raises on any task, the share whose proof is valid.
+  what_it_is_not: >
+    The rule of before_the_second_draw reads the score that counts every issue, and this reading changes
+    no recommendation. It describes a model with a checker behind it, and the report says so. A model that
+    raises an issue with a failing proof on every sound task would lose nothing in this reading, so the
+    precision is given with it.
+  the_mistake_in_a_message: >
+    The message of commit cef95585 says that twelve of the twenty predictions of the first sealed split
+    hold. Fourteen do, as the section after_the_first_sealed_split lists them.
