@@ -3741,3 +3741,54 @@ before_the_pool_of_new_kinds:
     with its checksum before any model is scored on it, and its terms of a true report are not changed after
     that. The recipes to be scored there, their predictions and the rule for a recommendation are written
     before any score on it is read.
+
+# Added on 2026-12-05 at 00:49 PST, before the runs named here were started. Nothing above is edited.
+before_the_recipe_with_thirteen_lookalikes:
+  why: >
+    A run on all 24 families trains on 24 kinds of defect and on four kinds of sound grader that does not
+    read like the clean one. Every such run, and their average, files a report on two_passes, a sound grader
+    it did not train on, in nearly every reply, and the run this file recommended before the average did
+    the same on none_compared. Nine more sound look-alike graders have existed for days and no run has
+    trained on them. An earlier test changed how many look-alike tasks a run saw, of the same four kinds,
+    and found no effect larger than a seed's. This one changes how many kinds it sees and holds the number
+    of tasks still.
+  runs: >
+    The recipe on all 24 families at the recipe's amount, with full_determinism at training seeds 5 to 12,
+    where each problem keeps four look-alike tasks as before, now dealt evenly over the thirteen older
+    look-alike graders with deal seed 0. The nine graders that are new to training are first_failure,
+    exit_first, extended_cases, printed_summary, two_passes, named_stream, reversed_order, popen_child and
+    checked_input; the base model was sampled on them on the 32 training problems and wrote issues for them
+    as it did for the other sources. Eight runs, and their plain average made with the average job.
+  scoring: >
+    Each run and the average on the later split at evaluation seeds 0, 1 and 2, whose three look-alike
+    graders no run has trained on. The average also on the wide split at evaluation seed 0 and on the outside
+    split with up to 1,536 new tokens at evaluation seeds 0 and 1.
+  what_this_is_not: >
+    No recommendation follows from these scores. The later split has been read for many models, and the
+    choice among recipes is made on the sealed split, under a rule written before any score on it is read.
+  predictions:
+    - id: P149
+      confidence: medium
+      claim: >
+        On the later split the eight runs file a false or unreadable report on a smaller share of the sound
+        tasks, as their mean, than the eight runs with four look-alike graders did, which is 0.103.
+    - id: P150
+      confidence: low
+      claim: >
+        The average files a false or unreadable report on none_compared in under 13 replies of 96, where the
+        average with four look-alike graders does in 26.
+    - id: P151
+      confidence: low
+      claim: >
+        The average scores at least 0.343 on the later split, the score of the average with four look-alike
+        graders.
+    - id: P152
+      confidence: low
+      claim: >
+        On the outside split the average files a false report in under 0.083 of its replies to the true
+        tests, the share of the average with four look-alike graders.
+    - id: P153
+      confidence: high
+      claim: >
+        On the wide split the average files a false or unreadable report on two_passes in under 5 replies of
+        32, where the average with four look-alike graders does in 30.
