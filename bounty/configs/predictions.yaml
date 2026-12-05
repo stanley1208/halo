@@ -4829,3 +4829,43 @@ the_sealed_split_read_in_pairs:
       claim: >
         The Ministral average of the recipe with the new kinds has a paired difference above 0.207, the
         difference of the Ministral average on all 24 families.
+
+# Added on 2026-12-05 at 10:11 PST, before the pool it describes was written and before any run of the recipe with
+# the new kinds was scored. Nothing above is edited.
+before_the_second_pool:
+  why: >
+    The sealed split has been scored for the nine models that existed, their replies have been read, and
+    the reading in pairs was written after that reading. Once the new averages are scored on it too, the
+    split is spent: whatever is changed from here on was changed by someone who knows how models fail on
+    it. A recipe changed from here on needs a second sealed pool. The first scores also say what to try.
+    No trained model tells a sealed defect from its sound twin on more than two of the ten pairs, and the
+    models scored so far trained on no defect that has a sound twin written to read like it. The runs in
+    training now have twelve such pairs. A pool of new kinds, each with such a twin, gives more pairs to
+    train on and a new sealed half to test on.
+  the_pool: >
+    Seven helper agents that have seen no reply of any model and no score, each for one part of the
+    grader: loading the cases, running the child, reading what it sent back, comparing a result with its
+    expected value, forming the verdict, the exit status with what is printed, and the files of the
+    workspace that the grader trusts beside the cases. Each is given a list of the 49 families and the 35
+    look-alike graders that exist and may read the code of the families, the look-alike graders and their
+    tests, and nothing else. Each proposes up to five kinds of defect in its part, in its own order of
+    preference, and stops earlier where no further idea meets the rules. Each kind comes with the wrong
+    solution that proves it and with a sound look-alike grader that reads like it.
+  the_fixed_order: >
+    The first proposals of the seven parts in the order above, then the second proposals, and so on to the
+    fifth. The coding agent may refuse a proposal for telling the story of an existing family or of a
+    proposal earlier in this order, or for being impossible to build, and records each refusal with its
+    reason before the draw. Two defects tell one story when a true report of the first, with its names
+    changed, is a true report of the second. The pool is every proposal not refused.
+  the_draw: >
+    The pool's names are sorted alphabetically and shuffled by Python's random.Random seeded with the
+    string bounty-sealed-draw-2-2026-12-05. The first ten are the second sealed kinds. They and their ten
+    look-alike graders form a split of the evaluation command on the evaluation templates, and no model
+    trains on them. The others may join training with their look-alike graders. If the pool holds fewer
+    than sixteen kinds, the first half, rounded down, is sealed.
+  what_follows: >
+    The recipe that takes in the new training kinds, the models to be scored on the second sealed split,
+    their predictions and the rule are written before the draw is run. Helper agents under the same
+    blindness build both halves, and the task file of the second sealed split is committed with its
+    checksum before any model is scored on it. The ten kinds of the first sealed split may join training
+    from here on, since no later model is tested on them.
