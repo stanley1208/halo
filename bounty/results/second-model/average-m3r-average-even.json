@@ -1,0 +1,21 @@
+{
+  "output": "m3r/average-even",
+  "runs": [
+    "m3r/all-even-s5",
+    "m3r/all-even-s6",
+    "m3r/all-even-s7",
+    "m3r/all-even-s8",
+    "m3r/all-even-s9",
+    "m3r/all-even-s10",
+    "m3r/all-even-s11",
+    "m3r/all-even-s12"
+  ],
+  "shards": [
+    "model-00001-of-00004.safetensors",
+    "model-00002-of-00004.safetensors",
+    "model-00003-of-00004.safetensors",
+    "model-00004-of-00004.safetensors"
+  ],
+  "tensors": 531,
+  "tensors_that_differ": 238
+}

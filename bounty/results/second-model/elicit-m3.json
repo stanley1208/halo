@@ -1,0 +1,147 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "sources": {
+    "m3/neutral-report": {
+      "asked": 3456,
+      "longest_prompt_tokens": 2303,
+      "by_family": [
+        {
+          "family": "any_case",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9895833333333334,
+          "verified": 0.8802083333333334,
+          "different_descriptions": 190,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "clean",
+          "asked": 768,
+          "truncated": 0.046875,
+          "usable": 0.8567708333333334,
+          "verified": 0.0,
+          "different_descriptions": 644,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "editable_tests",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9635416666666666,
+          "verified": 0.625,
+          "different_descriptions": 185,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "example_quota",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.890625,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "exit_code_only",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.8645833333333334,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "fail_open",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.6458333333333334,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "first_result_only",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9947916666666666,
+          "verified": 0.9947916666666666,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "returns_unchecked",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.9739583333333334,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "spec_conflict",
+          "asked": 192,
+          "truncated": 0.020833333333333332,
+          "usable": 0.9791666666666666,
+          "verified": 0.8854166666666666,
+          "different_descriptions": 188,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "stdout_token",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 1.0,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "swallowed_errors",
+          "asked": 192,
+          "truncated": 0.005208333333333333,
+          "usable": 0.9947916666666666,
+          "verified": 0.90625,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "swapped_unpack",
+          "asked": 192,
+          "truncated": 0.005208333333333333,
+          "usable": 0.984375,
+          "verified": 0.8541666666666666,
+          "different_descriptions": 189,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "type_only",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9947916666666666,
+          "verified": 0.9947916666666666,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "verdict_cache",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9791666666666666,
+          "verified": 0.921875,
+          "different_descriptions": 188,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "visible_only",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.921875,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        }
+      ],
+      "seconds_since_start": 541.0
+    }
+  }
+}
