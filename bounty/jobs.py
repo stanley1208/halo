@@ -1,8 +1,8 @@
 """The jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, have it
-write issues in its own words, score a model with the evaluation command, train with Halo's offline GRPO, and
-average the checkpoints of several runs. Each job writes under one Modal Volume and returns a summary. Run as
-`python -m bounty.jobs` from the repository root; a job keeps running on Modal if this machine disconnects, and
-`python -m bounty.jobs result <call id>` reads its summary later."""
+write issues in its own words, score a model with the evaluation command, train with Halo's offline GRPO,
+average the checkpoints of several runs, and check a model's general ability. Each job writes under one Modal
+Volume and returns a summary. Run as `python -m bounty.jobs` from the repository root; a job keeps running on
+Modal if this machine disconnects, and `python -m bounty.jobs result <call id>` reads its summary later."""
 
 import argparse
 import json
@@ -38,6 +38,7 @@ from bounty.datasets import (
 from bounty.elicitation import build_issue_rows, collect_written_issues, plan_openings, summarize_issue_rows
 from bounty.execution import LocalExecutor
 from bounty.families import build_families
+from bounty.general_check import load_greedy_model, measure_general_ability
 from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
 from bounty.lookalikes import MAINS
 from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
@@ -53,6 +54,8 @@ BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 ISSUES_FILE = "issues.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
+# The general check keeps its datasets on the container's own disk, not on the Volume.
+DATASETS_CACHE = "/tmp/hf-datasets"
 # How an arm's replies are trained on: offline GRPO over every reply and its reward, or SFT on each task's best.
 Method = Literal["grpo", "sft"]
 HALO_METHODS: dict[Method, str] = {"grpo": "grpo/offline", "sft": "sft"}
@@ -329,6 +332,19 @@ def average(job: dict) -> dict:
     return summary
 
 
+@app.function(**resources, timeout=60 * 60)
+def general(job: dict) -> dict:
+    """Runs this project's general check on one model with `job["count"]` maths and knowledge questions, writes
+    the result to `general/<model>.json`, the model's name with each `/` as `_`, and returns it."""
+    model, tokenizer = load_greedy_model(resolve_model_path(job["model"]))
+    result = measure_general_ability(model, tokenizer, job["model"], job["count"], DATASETS_CACHE)
+    out = Path(RUNS_ROOT, "general", f"{job['model'].replace('/', '_')}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    volume.commit()
+    return result
+
+
 @app.function(**resources, timeout=30 * 60)
 def smoke() -> dict:
     """Twenty steps of the Qwen3-4B LoRA recipe Halo ships, to show that the image trains on this account before
@@ -468,6 +484,10 @@ def build_parser() -> argparse.ArgumentParser:
     average_args.add_argument("--output", required=True, help="directory under the Volume's bounty folder")
     average_args.add_argument("--runs", nargs="+", required=True, help="outputs of train jobs, summed in this order")
 
+    general_args = commands.add_parser("general", help="check that a model keeps its general ability")
+    general_args.add_argument("--model", required=True, help="a Hub ID or a merged checkpoint a job wrote")
+    general_args.add_argument("--count", type=int, default=300, help="maths and knowledge questions, each")
+
     commands.add_parser("smoke", help="twenty steps of the Qwen3-4B LoRA recipe Halo ships")
 
     result_args = commands.add_parser("result", help="print the summary of a job started earlier")
@@ -533,6 +553,8 @@ def build_job(args: argparse.Namespace) -> dict | None:
         }
     if args.command == "average":
         return {"output": args.output, "runs": args.runs}
+    if args.command == "general":
+        return {"model": args.model, "count": args.count}
     return None
 
 

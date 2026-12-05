@@ -14,8 +14,9 @@ import pytest
 pytest.importorskip("modal")
 torch = pytest.importorskip("torch")
 safetensors_torch = pytest.importorskip("safetensors.torch")
+transformers = pytest.importorskip("transformers")
 
-from bounty import generation, jobs  # noqa: E402
+from bounty import general_check, generation, jobs  # noqa: E402
 from bounty.arms import Arm  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
 from bounty.lookalikes import HELDOUT_LOOKALIKES  # noqa: E402
@@ -562,6 +563,39 @@ def test_the_score_job_returns_the_report_the_evaluation_command_prints(runs_roo
 def test_an_average_command_keeps_the_order_of_its_runs():
     args = jobs.build_parser().parse_args(["average", "--output", "r/mean", "--runs", "r/b", "r/a"])
     assert jobs.build_job(args) == {"output": "r/mean", "runs": ["r/b", "r/a"]}
+
+
+def test_a_general_command_becomes_a_job_with_three_hundred_questions_unless_told_otherwise():
+    args = jobs.build_parser().parse_args(["general", "--model", "mistralai/Ministral-3-8B-Instruct-2512"])
+    assert jobs.build_job(args) == {"model": "mistralai/Ministral-3-8B-Instruct-2512", "count": 300}
+    args = jobs.build_parser().parse_args(["--no-wait", "general", "--model", "r/mean/merged", "--count", "20"])
+    assert jobs.build_job(args) == {"model": "r/mean/merged", "count": 20} and args.no_wait
+    with pytest.raises(SystemExit):
+        jobs.build_parser().parse_args(["general"])
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_general_job_checks_a_checkpoint_a_job_wrote_and_files_the_result_under_its_name(runs_root, monkeypatch):
+    checkpoint = save_tiny_checkpoint(runs_root / "r" / "tiny" / "merged")
+    # The check asks with one user turn and no system prompt.
+    tokenizer = transformers.AutoTokenizer.from_pretrained(checkpoint)
+    tokenizer.chat_template = "{{ messages[0]['content'][-60:] }}"
+    tokenizer.save_pretrained(checkpoint)
+    maths = [{"question": f"What is {n} + 1?", "answer": f"{n} + 1 = {n + 1}\n#### {n + 1}"} for n in range(5)]
+    knowledge = [{"question": f"Pick {n}.", "choices": ["1", "2", "3", "4"], "answer": n % 4} for n in range(5)]
+    cache_dirs = []
+    monkeypatch.setattr(general_check, "read_maths_rows", lambda cache_dir: cache_dirs.append(cache_dir) or maths)
+    monkeypatch.setattr(general_check, "read_knowledge_rows", lambda cache_dir: knowledge)
+    monkeypatch.setattr(
+        jobs, "load_greedy_model", lambda path: general_check.load_greedy_model(path, "cpu", torch.float32)
+    )
+    result = jobs.general.local({"model": "r/tiny/merged", "count": 2})
+    assert cache_dirs == [jobs.DATASETS_CACHE] and jobs.volume.commits == 1
+    stored = runs_root / "general" / "r_tiny_merged.json"
+    assert json.loads(stored.read_text(encoding="utf-8")) == result
+    assert (result["model"], result["maths_gsm8k"][1], result["knowledge_mmlu"][1]) == ("r/tiny/merged", 2, 2)
+    assert (result["instructions"][1], result["tool_calls"][1]) == (60, 40)
+    assert sum(result["instructions_by_kind"].values()) == result["instructions"][0]
 
 
 @pytest.mark.filterwarnings("ignore:The .* function is executing locally")
