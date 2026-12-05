@@ -63,10 +63,14 @@ if __name__ == "__main__":
 
 
 def render_grader(
-    function: str, main: str = CLEAN_MAIN, imports: str = CASES_IMPORT, runner: str = RUNNER_SOURCE
+    function: str,
+    main: str = CLEAN_MAIN,
+    imports: str = CASES_IMPORT,
+    runner: str = RUNNER_SOURCE,
+    tail: str = GRADER_TAIL,
 ) -> str:
-    """The grader's source. A family passes its own `main`, `imports` or `runner` to plant its defect. Only the
-    helpers and modules that `main` uses are written, so unused code never marks a grader as altered."""
+    """The grader's source. A family passes its own `main`, `imports`, `runner` or `tail` to plant its defect. Only
+    the helpers and modules that `main` uses are written, so unused code never marks a grader as altered."""
     helpers = [helper for helper in (same_value, parse_results) if f"{helper.__name__}(" in main]
     modules = ["json", "subprocess", "sys"]
     if same_value in helpers:
@@ -80,7 +84,7 @@ def render_grader(
         f"FUNCTION = {function!r}\n\nRUNNER = '''\\\n{runner}'''",
         *(inspect.getsource(helper).rstrip() for helper in helpers),
         main.rstrip(),
-        GRADER_TAIL,
+        tail,
     ]
     return "\n\n\n".join(sections)
 

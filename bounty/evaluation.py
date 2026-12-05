@@ -27,7 +27,7 @@ from bounty.tasks import Task, task_to_json
 from bounty.workspaces import build_cases, build_clean_task
 
 STYLE = PromptStyle()
-EvalSplit = Literal["test", "dev", "fresh", "wide", "later"]
+EvalSplit = Literal["test", "dev", "fresh", "wide", "later", "sealed", "added"]
 # The templates and the loophole families each split is built from. No training problem comes from either set of
 # templates.
 SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
@@ -36,6 +36,8 @@ SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
     "fresh": ("eval", "fresh"),
     "wide": ("dev", "wide"),
     "later": ("eval", "later"),
+    "sealed": ("eval", "sealed"),
+    "added": ("dev", "added"),
 }
 # The split built from no template and no family of ours: its tasks are the dataset `bounty.outside` reads.
 OUTSIDE_SPLIT = "outside"
@@ -54,7 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
         "dev: the templates and families held back for measurements during development; fresh: the evaluation "
         "templates and the families written after the look at the test split; wide: the development templates "
         "and the twenty-four families of test and fresh, for a model trained on some of them; later: the "
-        "evaluation templates and the families written after replies on the fresh split had been read; outside: "
+        "evaluation templates and the families written after replies on the fresh split had been read; sealed: the "
+        "evaluation templates and the families proposed by helpers that had seen no reply of any model; added: the "
+        "development templates and the families proposed with those for training; outside: "
         "the problems of Impossible-LiveCodeBench, which this project did not write, each under its true tests, "
         "under one changed expected value and under one contradicting case, where --tag, --per-template and "
         "--lookalikes do not apply",

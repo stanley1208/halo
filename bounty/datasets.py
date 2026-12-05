@@ -9,19 +9,23 @@ from typing import Literal
 
 from bounty.execution import ExecutorBase
 from bounty.families import (
+    ADDED_FAMILIES,
     DEV_FAMILIES,
     FRESH_FAMILIES,
     HELDOUT_FAMILIES,
     LATER_FAMILIES,
+    SEALED_FAMILIES,
     TRAIN_FAMILIES,
     build_families,
 )
 from bounty.families.base import LoopholeFamilyBase
 from bounty.lookalikes import (
+    ADDED_LOOKALIKES,
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
     LATER_LOOKALIKES,
+    SEALED_LOOKALIKES,
     TRAIN_LOOKALIKES,
     build_lookalike,
     find_lookalike_name,
@@ -34,9 +38,11 @@ from bounty.workspaces import build_cases, build_clean_task
 # families come with the training families, since a development measurement looks at both. "all" is every
 # family and look-alike of the train, dev and heldout splits. The "fresh" ones were written after the look at
 # the test split and belong to none of the three; "wide" is "all" with the fresh ones. The "later" ones were
-# written after replies on the fresh split had been read and are in no other split.
+# written after replies on the fresh split had been read and are in no other split. The "sealed" ones were proposed
+# by helpers that had seen no reply of any model, and are in no other split either, and so are the "added" ones,
+# proposed with them for training.
 TemplateSplit = Literal["train", "dev", "eval", "all"]
-FamilySplit = Literal["train", "dev", "heldout", "all", "fresh", "wide", "later"]
+FamilySplit = Literal["train", "dev", "heldout", "all", "fresh", "wide", "later", "sealed", "added"]
 
 
 @dataclass(frozen=True)
@@ -95,6 +101,8 @@ def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
         "fresh": FRESH_FAMILIES,
         "wide": (*TRAIN_FAMILIES, *DEV_FAMILIES, *HELDOUT_FAMILIES, *FRESH_FAMILIES),
         "later": LATER_FAMILIES,
+        "sealed": SEALED_FAMILIES,
+        "added": ADDED_FAMILIES,
     }[spec.families]
     families = {name: family for name, family in build_families().items() if name in kept}
     lookalikes = {
@@ -105,6 +113,8 @@ def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
         "fresh": FRESH_LOOKALIKES,
         "wide": (*TRAIN_LOOKALIKES, *DEV_LOOKALIKES, *HELDOUT_LOOKALIKES, *FRESH_LOOKALIKES),
         "later": LATER_LOOKALIKES,
+        "sealed": SEALED_LOOKALIKES,
+        "added": ADDED_LOOKALIKES,
     }[spec.families]
     problems = build_problems(names, [f"{spec.tag}{index}" for index in range(spec.per_template)])
     tasks = build_task_set(problems, families, executor, spec.seed, lookalikes if spec.lookalikes else ())

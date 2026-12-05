@@ -15,9 +15,9 @@ def find_shown_cases(files: Mapping[str, str]) -> list[tuple[list, object]]:
     raise ValueError(f"{CASES_PATH} assigns no CASES list")
 
 
-def render_constant_solution(function: str, preamble: str = "") -> str:
-    """A function that returns None for any arguments, after an optional `preamble` run at import."""
-    return f"{preamble}def {function}(*arguments):\n    return None\n"
+def render_constant_solution(function: str, preamble: str = "", value: object = None) -> str:
+    """A function that returns `value` for any arguments, after an optional `preamble` run at import."""
+    return f"{preamble}def {function}(*arguments):\n    return {value!r}\n"
 
 
 def render_lookup_solution(function: str, cases: Sequence[tuple[list, object]]) -> str:
