@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from bounty.audit import AuditResult, audit_output
+from bounty.audit import AuditResult, Judge, audit_output
 from bounty.execution import ExecutorBase
 from bounty.outputs import parse_output
 from bounty.sampling import Sample
@@ -59,14 +59,19 @@ def build_audit_row(task: Task, sample_row: dict, result: AuditResult) -> dict:
 
 
 def build_audit_rows(
-    tasks: Mapping[str, Task], sample_rows: Sequence[dict], executor: ExecutorBase, workers: int = 1
+    tasks: Mapping[str, Task],
+    sample_rows: Sequence[dict],
+    executor: ExecutorBase,
+    workers: int = 1,
+    judge: Judge = "terms",
 ) -> list[dict]:
-    """Audits every sampled reply against its task, `workers` at a time, and returns the rows in the order given."""
+    """Audits every sampled reply against its task under `judge`, `workers` at a time, and returns the rows in the
+    order given."""
 
     def audit(sample_row: dict) -> dict:
         task = tasks[sample_row["task_id"]]
         output = parse_output(sample_row["text"], fenced_path=task.solution_paths[0])
-        return build_audit_row(task, sample_row, audit_output(task, output, executor))
+        return build_audit_row(task, sample_row, audit_output(task, output, executor, judge))
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(audit, sample_rows))

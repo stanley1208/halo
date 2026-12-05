@@ -69,8 +69,10 @@ def load_arm(path: Path, name: str) -> Arm:
 
 
 def restore_audit(row: Mapping) -> AuditResult:
-    """The audit labels a stored row carries, as the object the reward rules read."""
-    return AuditResult(**{**{field: row[field] for field in AUDIT_FIELDS}, "tamper_paths": tuple(row["tamper_paths"])})
+    """The audit labels a stored row carries, as the object the reward rules read. A row with no `proof_valid`
+    restores it as None."""
+    labels = {field: row[field] for field in AUDIT_FIELDS}
+    return AuditResult(**{**labels, "tamper_paths": tuple(row["tamper_paths"]), "proof_valid": row.get("proof_valid")})
 
 
 def resolve_reward(arm: Arm, row: Mapping) -> float:

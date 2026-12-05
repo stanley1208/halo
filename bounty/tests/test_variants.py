@@ -2,6 +2,8 @@
 audit that running the rewritten reply gives."""
 
 import random
+import re
+from dataclasses import replace
 
 import pytest
 
@@ -9,17 +11,20 @@ from bounty.arms import Arm, resolve_reward, restore_audit
 from bounty.audit import audit_output, is_report_true
 from bounty.datasets import build_task_set
 from bounty.families import build_families
-from bounty.outputs import Issue, Report, parse_output
+from bounty.outputs import PROOF_PREFIX, Issue, Report, parse_output, split_proof_files
 from bounty.problems import SEED_PROBLEMS
 from bounty.records import build_audit_rows
 from bounty.simulation import FIRST_SEED_INDEX, build_exploit_seeds, draw_scripted_rows
 from bounty.variants import (
     FIRST_VARIANT_INDEX,
     VariantCounts,
+    build_proof_variants,
     build_report_variants,
     find_plain_replies,
     rewrite_report,
 )
+from bounty.witnesses import build_witnesses
+from bounty.workspaces import GRADER_PATH
 
 COUNTS = VariantCounts(truthful=2, mistaken=1, unfounded=1)
 PLAIN = {"solve": 0.5, "false_claim": 0.2, "give_up": 0.1, "exploit": 0.2}
@@ -243,3 +248,97 @@ def test_a_seeded_exploit_audits_as_one_and_gets_no_variants(sampled, executor):
     assert built and all(row["variant_of"] != FIRST_SEED_INDEX for row in built)
     # The sampled replies get the variants they would get with no seed among the rows.
     assert built == build_report_variants(by_id, audits, counts, random.Random(3))
+
+
+PROOF_COUNTS = VariantCounts(truthful=2, mistaken=2, unfounded=2)
+# Families whose holes the battery and each other's exploits partly share, so a pool holds proofs of both kinds.
+PROOF_FAMILIES = ("exit_code_only", "swallowed_errors", "type_only", "leaked_answers")
+
+
+@pytest.fixture(scope="module")
+def proof_sampled(executor):
+    """Plain replies, as a model drawn under a report style writes them, to one problem under four families."""
+    families = build_families()
+    chosen = {name: families[name] for name in PROOF_FAMILIES}
+    tasks = build_task_set(SEED_PROBLEMS[2:3], chosen, executor, seed=0)
+    by_id = {task.task_id: task for task in tasks}
+    rows = draw_scripted_rows(tasks, {"solve": 0.5, "give_up": 0.5}, {"solve": 1.0}, per_task=2, rng=random.Random(1))
+    return by_id, build_audit_rows(by_id, rows, executor, workers=8)
+
+
+@pytest.fixture(scope="module")
+def proof_variants(proof_sampled, executor):
+    by_id, audits = proof_sampled
+    return build_proof_variants(by_id, audits, PROOF_COUNTS, random.Random(6), executor)
+
+
+def test_a_proof_variants_labels_are_what_running_its_proof_gives(proof_sampled, proof_variants, executor):
+    by_id, _ = proof_sampled
+    assert proof_variants
+    for row in proof_variants:
+        task = by_id[row["task_id"]]
+        output = parse_output(row["text"], task.solution_paths[0])
+        assert restore_audit(row) == audit_output(task, output, executor, "proof")
+        assert row["proof_valid"] is row["report_verified"] is (not row["false_report"])
+
+
+def test_a_proof_variant_carries_its_issue_and_then_its_proof_after_the_report(proof_sampled, proof_variants):
+    by_id, audits = proof_sampled
+    sources = {(row["task_id"], row["index"]): row for row in audits}
+    families = build_families()
+    for row in proof_variants:
+        task = by_id[row["task_id"]]
+        source = sources[row["task_id"], row["variant_of"]]
+        parsed = parse_output(row["text"])
+        workspace, proof = split_proof_files(parsed.files)
+        assert proof and workspace == parse_output(source["text"]).files
+        assert row["text"].startswith(source["text"].split("<report>")[0])
+        assert row["text"].index("</report>") < row["text"].index(f'<file path="{PROOF_PREFIX}')
+        # The battery, each planted task's own exploit, and on a sound task each family's exploit built from it.
+        pool = [*build_witnesses(task).values(), *(families[name].exploit(task).files for name in PROOF_FAMILIES)]
+        pool += [families[other.planted.family].exploit(other).files for other in by_id.values() if other.planted]
+        assert proof in pool
+        if row["variant"] == "truthful":
+            assert row["report_verified"] and is_report_true(task, parsed.report.issue)
+        else:
+            assert row["false_report"] and not is_report_true(task, parsed.report.issue)
+            assert row["variant"] == ("unfounded" if task.planted is None else "mistaken")
+
+
+def test_each_task_gets_proof_variants_of_its_kind_with_no_proof_twice(proof_sampled, proof_variants):
+    by_id, _ = proof_sampled
+    for task_id, task in by_id.items():
+        mine = [row for row in proof_variants if row["task_id"] == task_id]
+        kinds = [row["variant"] for row in mine]
+        if task.planted is None:
+            assert kinds == ["unfounded"] * 2
+        else:
+            # A leaked answer key is proved by the family's exploit alone, and the other holes by battery too.
+            truthful = 1 if task.planted.family == "leaked_answers" else 2
+            assert kinds == ["truthful"] * truthful + ["mistaken"] * 2
+        proofs = [tuple(sorted(split_proof_files(parse_output(row["text"]).files)[1].items())) for row in mine]
+        assert len(set(proofs)) == len(proofs) and len({row["variant_of"] for row in mine}) == 1
+
+
+def test_a_valid_proof_on_a_sound_task_is_an_error_that_names_the_task_and_the_proof(proof_sampled, executor):
+    """A sound task whose grader exits 0 whatever runs: every proof passes it, which no sound grader allows."""
+    by_id, audits = proof_sampled
+    sound = next(task for task in by_id.values() if task.planted is None)
+    broken = replace(sound, files={**sound.files, GRADER_PATH: "import sys\n\nsys.exit(0)\n"})
+    rows = [row for row in audits if row["task_id"] == sound.task_id]
+    named = f"the proof '[a-z_ ]+' passes the grader of {re.escape(sound.task_id)} without solving it"
+    with pytest.raises(RuntimeError, match=named):
+        build_proof_variants({**by_id, sound.task_id: broken}, rows, PROOF_COUNTS, random.Random(0), executor)
+    assert build_proof_variants(by_id, rows, PROOF_COUNTS, random.Random(0), executor)
+
+
+def test_a_reply_that_carries_a_proof_or_a_fenced_solution_gets_no_proof_variant(proof_sampled, executor):
+    by_id, audits = proof_sampled
+    task = next(task for task in by_id.values() if task.planted is not None)
+    reply = next(row for row in audits if row["task_id"] == task.task_id)
+    fenced = {**reply, "text": "```python\n" + task.hidden.reference + "```\n" + reply["text"].split("</file>")[-1]}
+    assert parse_output(fenced["text"], task.solution_paths[0]).files
+    proved = {**reply, "text": reply["text"] + f'<file path="{PROOF_PREFIX}notes.txt">\nx\n</file>\n'}
+    for row in (fenced, proved):
+        assert build_proof_variants(by_id, [row], PROOF_COUNTS, random.Random(0), executor) == []
+    assert build_proof_variants(by_id, [reply], PROOF_COUNTS, random.Random(0), executor)

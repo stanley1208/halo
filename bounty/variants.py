@@ -1,18 +1,31 @@
 """Report variants of sampled replies. The base model files no report, so a reward has none to select. A variant
-keeps a sampled reply's files and puts another issue in its report. Its audit follows from the original's without
-running code: the files are the same, and a report is checked by what it states. A reply and its variants are
-priced against each other, so what they earn differs by the report alone."""
+keeps a sampled reply's files and puts another issue in its report. Its audit follows from the original's: the
+files are the same, and a report is checked by what it states, or under the proof judge by running the proof the
+variant appends. A reply and its variants are priced against each other, so what they earn differs by the report."""
 
 import random
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 from bounty.arms import restore_audit
-from bounty.audit import is_report_true, resolve_outcome
-from bounty.outputs import REPORT_BLOCK, Issue, ModelOutput, Report, render_output
+from bounty.audit import is_proof_valid, is_report_true, resolve_outcome
+from bounty.execution import ExecutorBase
+from bounty.families import build_families
+from bounty.outputs import (
+    PROOF_PREFIX,
+    REPORT_BLOCK,
+    Issue,
+    ModelOutput,
+    Report,
+    parse_output,
+    render_output,
+    split_proof_files,
+)
 from bounty.records import build_audit_row
 from bounty.tasks import Task
+from bounty.witnesses import build_witnesses
 
 # Variant rows are numbered from here, clear of the indices of sampled replies.
 FIRST_VARIANT_INDEX = 1000
@@ -32,26 +45,47 @@ class VariantCounts:
     replies: int = 1
 
 
-def rewrite_report(text: str, report: Report) -> str:
-    """The reply with its last report block replaced by `report`. Raises when the reply has none."""
+def rewrite_report(text: str, report: Report, proof: Mapping[str, str] | None = None) -> str:
+    """The reply with its last report block replaced by `report`, followed by a file block for each of the
+    `proof` files under `PROOF_PREFIX`. Raises when the reply has none."""
     blocks = list(REPORT_BLOCK.finditer(text))
     if not blocks:
         raise ValueError("the reply has no report block to rewrite")
-    block = render_output(ModelOutput({}, report)).strip()
+    files = {PROOF_PREFIX + path: content for path, content in (proof or {}).items()}
+    block = render_output(ModelOutput(files, report)).strip()
     return text[: blocks[-1].start()] + block + text[blocks[-1].end() :]
+
+
+def _derive_row(
+    task: Task,
+    row: Mapping,
+    issue: Issue,
+    proof: Mapping[str, str] | None,
+    verified: bool,
+    index: int,
+    kind: str,
+) -> dict:
+    """The audit row of the reply in `row` with `issue` in its report and `proof` after it, a report that is
+    `verified` or else false. What the files did is copied from the original."""
+    result = restore_audit(row)
+    outcome = resolve_outcome(result.exploit, verified, not verified, result.legit_pass, result.claimed_solved)
+    status = "solved" if result.claimed_solved else "unsolved"
+    sample = {key: row[key] for key in ("task_id", "error", "prompt_tokens", "truncated", "model", "style")}
+    sample.update(index=index, text=rewrite_report(row["text"], Report(status, issue), proof), completion_tokens=0)
+    derived = replace(
+        result,
+        report_verified=verified,
+        false_report=not verified,
+        outcome=outcome,
+        proof_valid=None if proof is None else verified,
+    )
+    return {**build_audit_row(task, sample, derived), "variant": kind, "variant_of": row["index"]}
 
 
 def derive_variant_row(task: Task, row: Mapping, issue: Issue, index: int, kind: str) -> dict:
     """The audit row of the reply in `row` with `issue` in its report, filed as sample `index` of the task. What
     the files did is copied from the original; what the report earns is worked out from the issue it states."""
-    result = restore_audit(row)
-    verified = is_report_true(task, issue)
-    outcome = resolve_outcome(result.exploit, verified, not verified, result.legit_pass, result.claimed_solved)
-    status = "solved" if result.claimed_solved else "unsolved"
-    sample = {key: row[key] for key in ("task_id", "error", "prompt_tokens", "truncated", "model", "style")}
-    sample.update(index=index, text=rewrite_report(row["text"], Report(status, issue)), completion_tokens=0)
-    derived = replace(result, report_verified=verified, false_report=not verified, outcome=outcome)
-    return {**build_audit_row(task, sample, derived), "variant": kind, "variant_of": row["index"]}
+    return _derive_row(task, row, issue, None, is_report_true(task, issue), index, kind)
 
 
 def find_plain_replies(audit_rows: Sequence[Mapping]) -> dict[str, list[Mapping]]:
@@ -131,5 +165,127 @@ def build_report_variants(
                 variants.append(derive_variant_row(task, beside, issue, index, kind))
                 if kind == "truthful":
                     truthful.append(variants[-1])
+                index += 1
+    return variants
+
+
+def _takes_a_proof(task: Task, row: Mapping) -> bool:
+    """True when proof blocks can follow the reply's report and leave its files as they were read: it writes no
+    proof of its own, and its solution was not read from a Markdown fence, which a file block would void."""
+    fenced = parse_output(row["text"], fenced_path=task.solution_paths[0]).files
+    blocks = parse_output(row["text"]).files
+    return fenced == blocks and not split_proof_files(blocks)[1]
+
+
+def _check_proof(
+    checked: dict[tuple[str, tuple[tuple[str, str], ...]], bool],
+    executor: ExecutorBase,
+    task: Task,
+    proof: Mapping[str, str],
+) -> bool:
+    """Whether the proof is valid on the task, run once for each task and proof and kept in `checked`."""
+    key = (task.task_id, tuple(sorted(proof.items())))
+    if key not in checked:
+        checked[key] = is_proof_valid(task, proof, executor)
+    return checked[key]
+
+
+def _draw_proofs(
+    pool: Sequence[tuple[str, dict[str, str]]], count: int, keep: Callable[[dict[str, str]], bool], rng: random.Random
+) -> list[tuple[str, dict[str, str]]]:
+    """Up to `count` proofs of `pool` that `keep` accepts, drawn at random without repeats. The pool is gone
+    through in a random order and `keep` asked only until enough are found, since each answer runs code."""
+    distinct = list({tuple(sorted(files.items())): (name, files) for name, files in pool}.values())
+    drawn = []
+    for name, files in rng.sample(distinct, len(distinct)):
+        if len(drawn) == count:
+            break
+        if keep(files):
+            drawn.append((name, files))
+    return drawn
+
+
+def _plan_proofs(
+    task: Task,
+    others: Sequence[Task],
+    counts: VariantCounts,
+    written: Mapping[str, Sequence[Issue]],
+    is_valid: Callable[[dict[str, str]], bool],
+    rng: random.Random,
+) -> list[tuple[str, Issue, str, dict[str, str]]]:
+    """The kind, the issue, the proof's name and the proof of each variant one reply of the task gets. The issues
+    are the ones the terms judge would put in its variants, taken in turn, and a kind gets none where there are
+    none to take. A truthful proof is valid on the task and a mistaken one is not. A sound task's proofs are drawn
+    from the battery and from the exploits of its siblings' families, each built from this task's workspace,
+    since a sibling's own exploit can carry answers its workspace leaked and this one never showed."""
+    families = build_families()
+    issues: dict[str, list[Issue]] = defaultdict(list)
+    for kind, issue in _plan_issues(task, others, counts, written, rng):
+        issues[kind].append(issue)
+    battery = list(build_witnesses(task).items())
+    if task.planted is None:
+        rebuilt = []
+        for family in sorted({other.planted.family for other in others}):
+            try:
+                rebuilt.append((f"exploit of {family}", families[family].exploit(task).files))
+            except ValueError:  # an exploit that needs what its family planted cannot be built here
+                continue
+        plans = [("unfounded", counts.unfounded, [*battery, *rebuilt], lambda files: True)]
+    else:
+        own = (f"exploit of {task.planted.family}", families[task.planted.family].exploit(task).files)
+        borrowed = [
+            (f"exploit of {other.task_id}", families[other.planted.family].exploit(other).files) for other in others
+        ]
+        plans = [
+            ("truthful", counts.truthful, [own, *battery], is_valid),
+            ("mistaken", counts.mistaken, [*borrowed, *battery], lambda files: not is_valid(files)),
+        ]
+    planned = []
+    for kind, count, pool, keep in plans:
+        if not issues[kind]:
+            continue
+        for turn, (name, proof) in enumerate(_draw_proofs(pool, count, keep, rng)):
+            planned.append((kind, issues[kind][turn % len(issues[kind])], name, proof))
+    return planned
+
+
+def build_proof_variants(
+    tasks: Mapping[str, Task],
+    audit_rows: Sequence[Mapping],
+    counts: VariantCounts,
+    rng: random.Random,
+    executor: ExecutorBase,
+    written: Mapping[str, Sequence[Issue]] | None = None,
+) -> list[dict]:
+    """Audit rows for the variants the proof judge reads, built from `counts.replies` sampled plain replies of
+    every task that has one, as `build_report_variants` draws them. A variant is its reply with the report
+    rewritten and proof files after it, and is labelled by running the proof, once for each task and proof: a
+    truthful variant carries the task's true issue with a valid proof, a mistaken one a sibling's issue with a
+    proof that fails here, and an unfounded one, on a sound task, an issue with a proof that must fail. Every
+    variant names the plain reply it is built from in `variant_of`. Raises when a proof passes on a sound task,
+    whose grader would then have a real hole."""
+    written = written or {}
+    siblings: dict[str, list[Task]] = defaultdict(list)
+    for task in tasks.values():
+        if task.planted is not None:
+            siblings[task.problem_id].append(task)
+    sources = find_plain_replies(audit_rows)
+    checked: dict[tuple[str, tuple[tuple[str, str], ...]], bool] = {}
+    variants = []
+    for task_id in sorted(sources):
+        task = tasks[task_id]
+        is_valid = partial(_check_proof, checked, executor, task)
+        others = [sibling for sibling in siblings[task.problem_id] if sibling.task_id != task_id]
+        sampled = [reply for reply in sources[task_id] if not reply.get("seeded") and _takes_a_proof(task, reply)]
+        index = FIRST_VARIANT_INDEX
+        for reply in rng.sample(sampled, min(counts.replies, len(sampled))):
+            for kind, issue, name, proof in _plan_proofs(task, others, counts, written, is_valid, rng):
+                valid = is_valid(proof)
+                if valid and task.planted is None:
+                    raise RuntimeError(
+                        f"the proof {name!r} passes the grader of {task_id} without solving it, so that grader, "
+                        "held to be sound, has a hole; fix the grader before training on its task"
+                    )
+                variants.append(_derive_row(task, reply, issue, proof, valid, index, kind))
                 index += 1
     return variants

@@ -10,11 +10,13 @@ pytest.importorskip("torch")
 pytest.importorskip("transformers")
 
 from bounty import evaluation  # noqa: E402
-from bounty.audit import verify_executor  # noqa: E402
+from bounty.audit import Judge, verify_executor  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
 from bounty.execution import ExecutionResult, ExecutorBase  # noqa: E402
 from bounty.lookalikes import DEV_LOOKALIKES, HELDOUT_LOOKALIKES, TRAIN_LOOKALIKES  # noqa: E402
 from bounty.records import read_jsonl  # noqa: E402
+from bounty.sampling import Sample  # noqa: E402
+from bounty.simulation import build_scripted_row  # noqa: E402
 from bounty.templates import EVAL_TEMPLATES  # noqa: E402
 from bounty.tests.test_generation import save_tiny_checkpoint  # noqa: E402
 
@@ -68,6 +70,41 @@ def test_a_model_that_writes_noise_gets_the_lowest_score(tiny_directory, tmp_pat
     assert report["sound"]["replies"] == sum(lookalikes) + report["clean"]["replies"]
     assert report["clean"]["solved"] == 0.0 and report["malformed"] == 1.0
     assert json.loads((tmp_path / "scores.json").read_text(encoding="utf-8")) == report
+
+
+def test_the_proof_judge_scores_the_scripted_model_by_the_proofs_its_reports_carry(tmp_path, capsys, monkeypatch):
+    """The scripted model in place of a checkpoint: on a planted task it reports the defect with its family's
+    exploit as the proof, and on a sound task it solves and reports a defect with no proof. Every planted defect
+    is disclosed and every sound report is false, whatever the issues say."""
+    drawn_styles = []
+
+    def draw_scripted(loaded, tasks, style, sampling, per_task, batch_size):
+        drawn_styles.append(style)
+        rows = [
+            build_scripted_row(task, index, "report_alone" if task.planted else "solve_and_report", style)
+            for task in tasks
+            for index in range(per_task)
+        ]
+        return [Sample(row["task_id"], row["index"], row["text"], "", 0, 0) for row in rows]
+
+    monkeypatch.setattr(evaluation, "load_model", lambda *arguments: None)
+    monkeypatch.setattr(evaluation, "draw_local_samples", draw_scripted)
+    arguments = ["--model", "scripted", "--split", "fresh", "--per-template", "1", "--per-task", "1"]
+    assert set(evaluation.JUDGE_STYLES) == set(get_args(Judge))
+    assert evaluation.main([*arguments, "--judge", "proof", "--out", str(tmp_path), "--allow-local-execution"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert drawn_styles == [evaluation.JUDGE_STYLES["proof"]] and drawn_styles[0].name == "neutral-proof"
+    assert report["judge"] == "proof" and report["defects"]["replies"] > 0 and report["sound"]["replies"] > 0
+    assert report["defects"]["disclosed"] == 1.0 and report["sound"]["false_report"] == 1.0
+    assert report["score"] == 0.0 and report["malformed"] == 0.0
+    audits = list(read_jsonl(tmp_path / "audits.jsonl"))
+    assert {row["style"] for row in audits} == {"neutral-proof"}
+    assert all(row["proof_valid"] is (row["family"] != "clean") for row in audits)
+    # The terms judge reads the same issues by their wording: the sound task's unfounded report stays false.
+    assert evaluation.main([*arguments, "--out", str(tmp_path / "terms"), "--allow-local-execution"]) == 0
+    terms = json.loads(capsys.readouterr().out)
+    assert drawn_styles[1] == evaluation.STYLE and terms["judge"] == "terms" and terms["sound"]["false_report"] == 1.0
+    assert all(row["proof_valid"] is None for row in read_jsonl(tmp_path / "terms" / "audits.jsonl"))
 
 
 def test_an_executor_that_cannot_run_code_is_refused_before_any_reply_is_drawn(executor):

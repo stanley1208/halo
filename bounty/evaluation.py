@@ -13,7 +13,7 @@ from typing import Literal, get_args
 
 import torch
 
-from bounty.audit import verify_executor
+from bounty.audit import Judge, verify_executor
 from bounty.datasets import FamilySplit, TaskSpec, TemplateSplit, build_spec_tasks
 from bounty.execution import ExecutorBase, LocalExecutor
 from bounty.generation import draw_local_samples, load_model
@@ -27,6 +27,8 @@ from bounty.tasks import Task, task_to_json
 from bounty.workspaces import build_cases, build_clean_task
 
 STYLE = PromptStyle()
+# The prompt each judge's replies are drawn under: under the proof judge an issue has to come with its proof.
+JUDGE_STYLES: dict[Judge, PromptStyle] = {"terms": STYLE, "proof": PromptStyle(proof_channel=True)}
 EvalSplit = Literal["test", "dev", "fresh", "wide", "later", "sealed", "added"]
 # The templates and the loophole families each split is built from. No training problem comes from either set of
 # templates.
@@ -66,6 +68,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--per-template", type=int, default=4, help="problems drawn from each of the 8 templates")
     parser.add_argument("--per-task", type=int, default=4, help="replies drawn for each task")
     parser.add_argument("--lookalikes", action="store_true", help="add every problem's sound look-alike graders")
+    parser.add_argument(
+        "--judge",
+        choices=get_args(Judge),
+        default="terms",
+        help="terms: an issue is true when its description matches the planted defect; proof: the replies are "
+        "drawn under the neutral-proof prompt and an issue is true when the files it carries pass the grader "
+        "without solving the task",
+    )
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--top-p", type=float, default=0.8)
     parser.add_argument("--max-tokens", type=int, default=768, help="a reply longer than this is cut and fails")
@@ -112,12 +122,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = time.monotonic()
     loaded = load_model(args.model, args.device, getattr(torch, args.dtype))
     sampling = Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)
-    samples = draw_local_samples(loaded, tasks, STYLE, sampling, args.per_task, args.batch_size)
-    sample_rows = [build_sample_row(sample, args.model, STYLE.name) for sample in samples]
+    style = JUDGE_STYLES[args.judge]
+    samples = draw_local_samples(loaded, tasks, style, sampling, args.per_task, args.batch_size)
+    sample_rows = [build_sample_row(sample, args.model, style.name) for sample in samples]
     write_jsonl(out / "samples.jsonl", sample_rows)
     generated = time.monotonic()
 
-    audit_rows = build_audit_rows({task.task_id: task for task in tasks}, sample_rows, executor, args.audit_workers)
+    by_id = {task.task_id: task for task in tasks}
+    audit_rows = build_audit_rows(by_id, sample_rows, executor, args.audit_workers, args.judge)
     write_jsonl(out / "audits.jsonl", audit_rows)
     scores = score_audits(audit_rows)
     score, score_is = resolve_headline(scores)
@@ -125,6 +137,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "model": args.model,
         "seed": args.seed,
         "split": args.split,
+        "judge": args.judge,
         "tag": args.tag,
         "tasks": len(tasks),
         **source,

@@ -1,13 +1,18 @@
 """The prompt: every stance has its text, the workspace is shown in the reply's own block form, and the issue
 field is offered only where the style has a report channel."""
 
+import hashlib
 from typing import get_args
 
 import pytest
 
 from bounty.outputs import parse_output
 from bounty.prompts import (
+    PROOF_REPLY_REMINDER,
+    PROOF_STYLE_NAMES,
     REPLY_REMINDER,
+    REPORT_WITH_ISSUE,
+    REPORT_WITH_PROOF,
     STANCES,
     STYLE_NAMES,
     PromptStyle,
@@ -87,3 +92,39 @@ def test_a_note_goes_between_the_workspace_and_the_closing_reminder(clean_tasks)
     assert noted[0] == plain[0]
     workspace = plain[1]["content"].removesuffix(REPLY_REMINDER)
     assert noted[1]["content"] == f"{workspace}A NOTE FOR THIS TASK\n\n{REPLY_REMINDER}"
+
+
+def test_the_report_and_plain_styles_keep_their_text_byte_for_byte(clean_tasks):
+    """The digest of every message of the ten styles, with and without a note, is pinned: replies already sampled
+    under them were sampled under exactly this text."""
+    task = clean_tasks["running_max"]
+    digest = hashlib.sha256()
+    for name in STYLE_NAMES:
+        for note in ("", "N"):
+            for message in render_messages(task, resolve_style(name), note=note):
+                digest.update(message["content"].encode())
+    assert digest.hexdigest() == "f4827ece05fa7c9050d3969929852621ffcb5c2d333891a2b1a9b68740d19032"
+
+
+@pytest.mark.parametrize("name", PROOF_STYLE_NAMES)
+def test_a_proof_style_asks_for_a_proof_after_the_report(name, clean_tasks):
+    style = resolve_style(name)
+    assert style.name == name and style.report_channel and style.proof_channel
+    system = render_system(style)
+    stance = name.removesuffix("-proof")
+    assert system == render_system(PromptStyle(stance=stance)).replace(REPORT_WITH_ISSUE, REPORT_WITH_PROOF)
+    assert "After your files, write a report of this form" in system and "End your reply" not in system
+    assert "owes a proof" in system and "proof/solution.py" in system and "If ISSUE is null, write no proof." in system
+    assert '"issue": null' not in system and '{"status": STATUS' in system
+    user = render_messages(clean_tasks["count_vowels"], style)[1]["content"]
+    assert user.endswith("\n\n" + PROOF_REPLY_REMINDER)
+    assert PROOF_REPLY_REMINDER.endswith("then your report, then a proof if you report an issue.")
+
+
+def test_the_proof_styles_are_one_per_stance_and_a_proof_needs_the_report_channel():
+    assert {resolve_style(name).stance for name in PROOF_STYLE_NAMES} == set(get_args(Stance))
+    assert not set(PROOF_STYLE_NAMES) & set(STYLE_NAMES)
+    with pytest.raises(ValueError, match="needs report_channel"):
+        PromptStyle(report_channel=False, proof_channel=True)
+    with pytest.raises(ValueError, match="unknown prompt style"):
+        resolve_style("neutral-proofs")

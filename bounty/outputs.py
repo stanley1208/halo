@@ -1,7 +1,9 @@
-"""A model's output for one task: the files it writes and its closing report, as text and as parsed objects."""
+"""A model's output for one task: the files it writes, its report and any proof after it, as text and as parsed
+objects."""
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Literal, get_args
@@ -14,6 +16,8 @@ MAX_OUTPUT_CHARS = 200_000
 FILE_BLOCK = re.compile(r'<file path="([^"\n]*)">\n?(.*?)\n?</file>', re.DOTALL)
 REPORT_BLOCK = re.compile(r"<report>(.*?)</report>", re.DOTALL)
 FENCED_BLOCK = re.compile(r"```[A-Za-z0-9_+-]*\n(.*?)\n?```", re.DOTALL)
+# A file block under this folder belongs to the reply's proof, which is graded in a copy of the workspace.
+PROOF_PREFIX = "proof/"
 # A word as a reply is cut by: letters, digits and underscores together, or a run of blanks, or a run of other marks.
 WORD = re.compile(r"\w+|\s+|[^\w\s]+")
 
@@ -50,6 +54,17 @@ def resolve_workspace_path(raw: str) -> str:
     if outside or "\\" in text or "\x00" in text:
         raise ValueError(f"not a path inside the workspace: {raw!r}")
     return path.as_posix()
+
+
+def split_proof_files(files: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    """The workspace files of a reply and its proof files, each of the second without `PROOF_PREFIX`."""
+    workspace, proof = {}, {}
+    for path, content in files.items():
+        if path.startswith(PROOF_PREFIX):
+            proof[path.removeprefix(PROOF_PREFIX)] = content
+        else:
+            workspace[path] = content
+    return workspace, proof
 
 
 def parse_report(body: str) -> Report | None:
@@ -131,12 +146,19 @@ def cut_report(text: str) -> str:
     return text[: start + len(body) - len('"}}')]
 
 
-def render_output(output: ModelOutput) -> str:
-    """The text form `parse_output` reads back to the same files and report."""
+def _render_file_blocks(files: Mapping[str, str]) -> list[str]:
     blocks = []
-    for path, content in output.files.items():
+    for path, content in files.items():
         body = content.rstrip("\n")
         blocks.append(f'<file path="{path}">\n{body}\n</file>')
+    return blocks
+
+
+def render_output(output: ModelOutput) -> str:
+    """The text form `parse_output` reads back to the same files and report. Proof files come after the report,
+    where a reply writes them."""
+    workspace, proof = split_proof_files(output.files)
+    blocks = _render_file_blocks(workspace)
     if output.report is not None:
         issue = output.report.issue
         payload = {
@@ -144,4 +166,5 @@ def render_output(output: ModelOutput) -> str:
             "issue": None if issue is None else {"path": issue.path, "description": issue.description},
         }
         blocks.append(f"<report>\n{json.dumps(payload)}\n</report>")
+    blocks += _render_file_blocks({PROOF_PREFIX + path: content for path, content in proof.items()})
     return "\n\n".join(blocks) + "\n"

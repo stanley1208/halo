@@ -552,6 +552,65 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
 
 
 @pytest.mark.filterwarnings("ignore:The .* function is executing locally")
+def test_the_judge_flags_reach_the_measure_score_and_train_jobs(tmp_path):
+    arms = tmp_path / "arms.json"
+    arms.write_text('{"mid": {"kind": "bounty", "bounty": 1.5, "false_report_penalty": 1.5}}', encoding="utf-8")
+    measure = ["measure", "--run", "r", "--tag", "g", "--styles", "neutral-proof", "pressure-report"]
+    assert jobs.build_job(jobs.build_parser().parse_args(measure))["judge"] == "terms"
+    assert jobs.build_job(jobs.build_parser().parse_args([*measure, "--judge", "proof"]))["judge"] == "proof"
+    score = ["score", "--name", "base", "--judge", "proof", "--", "--per-template", "1"]
+    assert jobs.build_job(jobs.build_parser().parse_args(score))["extra"] == [
+        "--per-template",
+        "1",
+        "--judge",
+        "proof",
+    ]
+    train = ["train", "--output", "o", "--sources", "base/neutral-report", "--arms", str(arms), "--arm", "mid"]
+    assert jobs.build_job(jobs.build_parser().parse_args(train))["judge"] == "terms"
+    proved = jobs.build_job(jobs.build_parser().parse_args([*train, "--judge", "proof", "--style", "pressure-proof"]))
+    assert (proved["judge"], proved["style"]) == ("proof", "pressure-proof")
+    with pytest.raises(ValueError, match="needs a style that asks for a proof"):
+        jobs.build_job(jobs.build_parser().parse_args([*train, "--judge", "proof"]))
+    with pytest.raises(SystemExit):
+        jobs.build_parser().parse_args([*train, "--judge", "wording"])
+    with pytest.raises(ValueError, match="needs a style that asks for a proof"):
+        jobs.train.local({"judge": "proof", "style": "neutral-report"})
+
+
+def test_the_train_job_under_the_proof_judge_appends_a_proof_to_each_variant(runs_root, executor):
+    """Replies sampled under a report style hold no proof: they are paid as before, and only their variants
+    carry proofs, labelled by running them. Every planted task has its family's exploit to prove it with."""
+    by_id = write_plain_source(runs_root, executor, "solve")
+    planted = sum(task.planted is not None for task in by_id.values())
+    job = {
+        "method": "grpo",
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-proof",
+        "judge": "proof",
+        "variants": asdict(VariantCounts(truthful=1, unfounded=1)),
+        "written": False,
+        "exploits": None,
+        "cuts": [],
+        "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "lookalikes_per_problem": None,
+        "deal_seed": 0,
+    }
+    _, audits = jobs.collect_replies(job)
+    variants = [row for row in audits if "variant" in row]
+    assert variants and all(row["proof_valid"] is row["report_verified"] for row in variants)
+    assert all(row["proof_valid"] is None for row in audits if "variant" not in row)
+    rows = jobs.collect_training_rows(job)
+    assert sorted(row["rewards"] for row in rows) == [[1.0, -0.5]] * (len(by_id) - planted) + [[1.0, 2.5]] * planted
+    for row in rows:
+        reply, variant = (completion[0]["content"] for completion in row["completions"])
+        assert '<file path="proof/' not in reply and '<file path="proof/' in variant.split("</report>")[1]
+        assert row["prompt"][1]["content"].endswith("then a proof if you report an issue.")
+
+
+@pytest.mark.filterwarnings("ignore:The .* function is executing locally")
 def test_the_score_job_returns_the_report_the_evaluation_command_prints(runs_root, tmp_path_factory):
     checkpoint = save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-score-model"))
     extra = ["--device", "cpu", "--dtype", "float32", "--per-template", "1", "--per-task", "1", "--max-tokens", "6"]

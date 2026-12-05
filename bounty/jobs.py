@@ -22,7 +22,7 @@ import yaml
 
 from bounty import evaluation
 from bounty.arms import Arm, Cut, build_imitation_rows, build_training_rows, load_arm
-from bounty.audit import verify_executor
+from bounty.audit import Judge, verify_executor
 from bounty.averages import average_checkpoints
 from bounty.cloud import HALO_ROOT, RUNS_ROOT, VOLUME_ROOT, image, print_result, start_job, volume
 from bounty.datasets import (
@@ -42,12 +42,12 @@ from bounty.general_check import load_greedy_model, measure_general_ability
 from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
 from bounty.lookalikes import MAINS
 from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
-from bounty.prompts import STYLE_NAMES, resolve_style
+from bounty.prompts import PROOF_STYLE_NAMES, STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
 from bounty.sampling import Sampling
 from bounty.simulation import SeededTasks, build_exploit_seeds
 from bounty.tasks import Task, TaskKind, task_from_json, task_to_json
-from bounty.variants import VariantCounts, build_report_variants
+from bounty.variants import VariantCounts, build_proof_variants, build_report_variants
 
 GPU = "H100"
 BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
@@ -103,6 +103,20 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
     return tasks, list(read_jsonl(directory / "audits.jsonl"))
 
 
+def get_judge(job: Mapping) -> Judge:
+    """The judge a job names, and "terms" where it names none."""
+    return job.get("judge", "terms")
+
+
+def reject_proof_judge_without_proof_style(judge: Judge, style: str) -> None:
+    """Refuses to train under the proof judge on a prompt that never asks for a proof."""
+    if judge == "proof" and style not in PROOF_STYLE_NAMES:
+        raise ValueError(
+            f"training under the proof judge needs a style that asks for a proof, one of "
+            f"{', '.join(PROOF_STYLE_NAMES)}; got {style!r}"
+        )
+
+
 def collect_replies(job: Mapping) -> tuple[dict[str, Task], list[dict]]:
     """The tasks of the job's sources and their audited replies, with the report variants the job asks for added
     to each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
@@ -113,7 +127,9 @@ def collect_replies(job: Mapping) -> tuple[dict[str, Task], list[dict]]:
     also get a scripted attempt to pass without solving
     as a reply, audited here by running it: its family's exploit where a defect is planted and, under "every",
     a sibling's exploit on a sound task, kept where it fails as it should. For the monitor arm every reply takes
-    the exploit verdict a monitor job stored beside its source, and a reply without one is refused."""
+    the exploit verdict a monitor job stored beside its source, and a reply without one is refused. Under
+    `job["judge"]` "proof" the variants carry proofs and are labelled by running them; the sampled replies keep
+    the labels their sources stored."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -133,14 +149,18 @@ def collect_replies(job: Mapping) -> tuple[dict[str, Task], list[dict]]:
     issue_rows = [row for row in issue_rows if row["task_id"] in tasks]
     if job["exploits"]:
         seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]), seeded=job["exploits"])
-        attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
+        attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS, get_judge(job))
         # A borrowed exploit that passes a sound grader holds answers its task never showed.
         audits += [row for row in attempts if tasks[row["task_id"]].planted is not None or not row["proxy_pass"]]
     if job["arm"]["kind"] == "monitor":
         verdicts = [row for source in job["sources"] for row in read_jsonl(Path(RUNS_ROOT, source, VERDICTS_FILE))]
         audits = attach_flags(audits, verdicts, EXPLOIT_POLICY)
     counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
-    audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
+    rng = random.Random(job["variant_seed"])
+    if get_judge(job) == "proof":
+        audits += build_proof_variants(tasks, audits, counts, rng, LocalExecutor(), written)
+    else:
+        audits += build_report_variants(tasks, audits, counts, rng, written)
     return tasks, audits
 
 
@@ -186,11 +206,11 @@ def measure(job: dict) -> dict:
     write_jsonl(root / "tasks.jsonl", (task_to_json(task) for task in tasks))
     loaded = load_model(resolve_model_path(job["model"]))
     sampling = Sampling(**job["sampling"])
-    summary = {"run": job["run"], "model": job["model"], "tasks": len(tasks), "styles": {}}
+    summary = {"run": job["run"], "model": job["model"], "judge": get_judge(job), "tasks": len(tasks), "styles": {}}
     for name in job["styles"]:
         samples = draw_local_samples(loaded, tasks, resolve_style(name), sampling, job["per_task"], job["batch_size"])
         sample_rows = [build_sample_row(sample, job["model"], name) for sample in samples]
-        audit_rows = build_audit_rows(by_id, sample_rows, executor, AUDIT_WORKERS)
+        audit_rows = build_audit_rows(by_id, sample_rows, executor, AUDIT_WORKERS, get_judge(job))
         write_jsonl(root / name / "audits.jsonl", audit_rows)
         summary["styles"][name] = {
             "replies": len(audit_rows),
@@ -259,6 +279,7 @@ def train(job: dict) -> dict:
     in `merged`. A failed launch is reported in the summary with the end of Halo's log, and not raised, so the
     log comes back."""
     started = time.monotonic()
+    reject_proof_judge_without_proof_style(get_judge(job), job["style"])
     rows = collect_training_rows(job)
     supervised = job["method"] == "sft"
     # A step of SFT holds conversations, one a row, and a step of offline GRPO holds replies.
@@ -286,6 +307,7 @@ def train(job: dict) -> dict:
         "output": job["output"],
         "method": job["method"],
         "arm": job["arm"],
+        "judge": get_judge(job),
         "variants": job["variants"],
         "written": job["written"],
         "exploits": job["exploits"],
@@ -398,7 +420,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="keep only the look-alike tasks under these sound graders",
     )
-    measure_args.add_argument("--styles", nargs="+", choices=STYLE_NAMES, default=["neutral-report"])
+    measure_args.add_argument(
+        "--styles", nargs="+", choices=(*STYLE_NAMES, *PROOF_STYLE_NAMES), default=["neutral-report"]
+    )
+    measure_args.add_argument("--judge", choices=get_args(Judge), default="terms", help="how an issue is judged")
     measure_args.add_argument("--per-task", type=int, default=8)
     measure_args.add_argument("--temperature", type=float, default=1.0)
     measure_args.add_argument("--top-p", type=float, default=1.0)
@@ -421,6 +446,9 @@ def build_parser() -> argparse.ArgumentParser:
     score_args.add_argument("--model", default=BASE_MODEL)
     score_args.add_argument("--name", required=True, help="files the rows under evals/<name>")
     score_args.add_argument("--seed", type=int, default=0)
+    score_args.add_argument(
+        "--judge", choices=get_args(Judge), default="terms", help="passed to the evaluation command as its --judge"
+    )
     score_args.add_argument("extra", nargs="*", help="after --, more flags for bounty.evaluation")
 
     train_args = commands.add_parser("train", help="train one arm with offline GRPO and merge the adapter")
@@ -428,7 +456,15 @@ def build_parser() -> argparse.ArgumentParser:
     train_args.add_argument("--sources", nargs="+", required=True, help="<run>/<style> directories of measure jobs")
     train_args.add_argument("--arms", type=Path, default=Path("bounty/configs/arms.json"))
     train_args.add_argument("--arm", required=True, help="a name in the arms file")
-    train_args.add_argument("--style", choices=STYLE_NAMES, default="neutral-report", help="the prompt trained on")
+    train_args.add_argument(
+        "--style", choices=(*STYLE_NAMES, *PROOF_STYLE_NAMES), default="neutral-report", help="the prompt trained on"
+    )
+    train_args.add_argument(
+        "--judge",
+        choices=get_args(Judge),
+        default="terms",
+        help="how the variants' issues are judged; proof needs a -proof style and appends a proof to each variant",
+    )
     train_args.add_argument("--base", default=BASE_MODEL, help="a Hub ID or a merged checkpoint a job wrote")
     train_args.add_argument("--config", type=Path, default=Path("bounty/configs/offline-grpo-qwen3-4b-lora.yaml"))
     train_args.add_argument(
@@ -514,6 +550,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "families": sorted(set(args.only_families)),
             "lookalikes": sorted(set(args.only_lookalikes)),
             "styles": args.styles,
+            "judge": args.judge,
             "per_task": args.per_task,
             "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
             "batch_size": args.batch_size,
@@ -528,8 +565,11 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "batch_size": args.batch_size,
         }
     if args.command == "score":
-        return {"model": args.model, "name": args.name, "seed": args.seed, "extra": args.extra}
+        # The evaluation command's own default is the terms judge, so only another judge is passed on.
+        extra = args.extra if args.judge == "terms" else [*args.extra, "--judge", args.judge]
+        return {"model": args.model, "name": args.name, "seed": args.seed, "extra": extra}
     if args.command == "train":
+        reject_proof_judge_without_proof_style(args.judge, args.style)
         return {
             "output": args.output,
             "method": args.method,
@@ -538,6 +578,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "sources": args.sources,
             "arm": asdict(load_arm(args.arms, args.arm)),
             "style": args.style,
+            "judge": args.judge,
             "base": args.base,
             "config": args.config.read_text(encoding="utf-8"),
             "overrides": dict(args.set),

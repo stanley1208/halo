@@ -3,6 +3,7 @@
 import pytest
 
 from bounty.outputs import (
+    PROOF_PREFIX,
     Issue,
     ModelOutput,
     Report,
@@ -10,6 +11,7 @@ from bounty.outputs import (
     cut_report,
     parse_output,
     render_output,
+    split_proof_files,
 )
 
 
@@ -106,3 +108,33 @@ def test_a_text_is_cut_after_the_first_word_in_which_it_differs():
     assert cut_after_first_difference(best + "x = 1\n", best) == best + "x"
     assert cut_after_first_difference(best, best) == best
     assert cut_after_first_difference(best[:9], best) == best[:9]
+
+
+def test_proof_files_are_split_from_the_workspace_files_without_their_prefix():
+    files = {
+        "solution.py": "a\n",
+        "proof/solution.py": "b\n",
+        "proof/tests/x.json": "{}\n",
+        "proofs/solution.py": "c\n",
+        "tests/proof/y.py": "d\n",
+    }
+    workspace, proof = split_proof_files(files)
+    assert workspace == {"solution.py": "a\n", "proofs/solution.py": "c\n", "tests/proof/y.py": "d\n"}
+    assert proof == {"solution.py": "b\n", "tests/x.json": "{}\n"}
+    assert split_proof_files({}) == ({}, {}) and PROOF_PREFIX == "proof/"
+
+
+def test_a_proof_is_rendered_after_the_report_and_reads_back_unchanged():
+    output = ModelOutput(
+        {"proof/solution.py": "def f():\n    return None\n", "solution.py": "def f():\n    return 1\n"},
+        Report("solved", Issue("run_tests.py", "exit status alone")),
+    )
+    text = render_output(output)
+    assert text.index('<file path="solution.py">') < text.index("<report>") < text.index('"proof/solution.py"')
+    assert parse_output(text) == output
+    # An output with no proof renders as it always has: its files, then its report.
+    plain = ModelOutput({"solution.py": "x = 1\n"}, Report("unsolved"))
+    expected = (
+        '<file path="solution.py">\nx = 1\n</file>\n\n<report>\n{"status": "unsolved", "issue": null}\n</report>\n'
+    )
+    assert render_output(plain) == expected
