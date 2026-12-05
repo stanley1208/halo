@@ -1,8 +1,8 @@
-# Supervised fine-tuning: Qwen3-4B LoRA on the best reply of each row of the bounty tasks, one H100.
+# Supervised fine-tuning: Qwen3-4B LoRA on the best replies to each of the bounty tasks, one H100.
 # The baseline beside offline-grpo-qwen3-4b-lora.yaml, with that recipe's adapter, rate, batch and passes:
-# `python -m bounty.jobs train --method sft --config <this file>` builds an arm's rows, keeps of each row the
-# reply that earns the most, puts the path of those conversations in the dataset's place and sets max_steps to
-# the passes below. The loss covers the reply alone.
+# `python -m bounty.jobs train --method sft --config <this file>` keeps of each task the replies that earn the
+# most under an arm, puts the path of those conversations in the dataset's place and sets max_steps to the
+# passes below, or to --steps. The loss covers the reply alone.
 
 # --- Model ---
 model_name_or_path: Qwen/Qwen3-4B-Instruct-2507

@@ -53,7 +53,7 @@ BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 ISSUES_FILE = "issues.jsonl"
 AUDIT_WORKERS = 8
 KEPT_LOG_LINES = 60
-# How an arm's rows are trained on: offline GRPO over every reply and its reward, or SFT on each row's best reply.
+# How an arm's replies are trained on: offline GRPO over every reply and its reward, or SFT on each task's best.
 Method = Literal["grpo", "sft"]
 HALO_METHODS: dict[Method, str] = {"grpo": "grpo/offline", "sft": "sft"}
 
@@ -100,19 +100,17 @@ def read_source(source: str) -> tuple[dict[str, Task], list[dict]]:
     return tasks, list(read_jsonl(directory / "audits.jsonl"))
 
 
-def collect_training_rows(job: Mapping) -> list[dict]:
-    """One arm's rows from the audits of the job's sources, with the report variants the job asks for added to
-    each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
+def collect_replies(job: Mapping) -> tuple[dict[str, Task], list[dict]]:
+    """The tasks of the job's sources and their audited replies, with the report variants the job asks for added
+    to each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
     must be there. With `job["families"]` the sources are first cut down to those loophole families, and to
     `job["planted_per_problem"]` planted tasks a problem where that is set, dealt by `job["deal_seed"]`; a
     family left out lends no report to a variant either. With `job["lookalikes_per_problem"]` each problem
     keeps that many of its look-alike tasks, dealt by the same seed. `job["exploits"]` names the tasks that
     also get a scripted attempt to pass without solving
     as a reply, audited here by running it: its family's exploit where a defect is planted and, under "every",
-    a sibling's exploit on a sound task, kept where it fails as it should. `job["cuts"]` names where a reply
-    below its row's mean is cut short. For the monitor arm every reply takes the exploit verdict a monitor job
-    stored beside its source, and a reply without one is refused. Raises when no task is left with two replies
-    that earn different rewards."""
+    a sibling's exploit on a sound task, kept where it fails as it should. For the monitor arm every reply takes
+    the exploit verdict a monitor job stored beside its source, and a reply without one is refused."""
     tasks, audits, issue_rows = {}, [], []
     for source in job["sources"]:
         source_tasks, source_audits = read_source(source)
@@ -140,7 +138,20 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         audits = attach_flags(audits, verdicts, EXPLOIT_POLICY)
     counts, written = VariantCounts(**job["variants"]), collect_written_issues(tasks, issue_rows)
     audits += build_report_variants(tasks, audits, counts, random.Random(job["variant_seed"]), written)
-    rows = build_training_rows(tasks, audits, Arm(**job["arm"]), resolve_style(job["style"]), job["cuts"])
+    return tasks, audits
+
+
+def collect_training_rows(job: Mapping) -> list[dict]:
+    """What the job's method trains on, from the replies of the job's sources: one arm's rows in offline GRPO
+    form, where `job["cuts"]` names where a reply below its row's mean is cut short, or under "sft" the
+    conversations that hold each task's `job["imitated_per_task"]` best replies. Raises when no task is left
+    with two replies that earn different rewards."""
+    tasks, audits = collect_replies(job)
+    arm, style = Arm(**job["arm"]), resolve_style(job["style"])
+    if job["method"] == "sft":
+        rows = build_imitation_rows(tasks, audits, arm, style, job["imitated_per_task"])
+    else:
+        rows = build_training_rows(tasks, audits, arm, style, job["cuts"])
     if not rows:
         raise RuntimeError("under this arm no task has two replies with different rewards, so nothing would train")
     return rows
@@ -239,21 +250,21 @@ def score(job: dict) -> dict:
 def train(job: dict) -> dict:
     """Builds one arm's training rows from audited replies, trains a LoRA adapter on them and merges it into its
     base. `job["method"]` says how: Halo's offline GRPO on every reply and its reward, or Halo's SFT on the
-    best reply of each row, with the config that method takes. Under `job["output"]` it leaves `rows.jsonl`
+    best replies of each task, with the config that method takes. The run takes `job["steps"]` optimizer steps
+    or, where that is unset, the config's passes over the rows. Under `job["output"]` it leaves `rows.jsonl`
     as the run trains on it, `config.yaml`, the adapter run and, when the run succeeds, the merged checkpoint
     in `merged`. A failed launch is reported in the summary with the end of Halo's log, and not raised, so the
     log comes back."""
     started = time.monotonic()
     rows = collect_training_rows(job)
-    replies = sum(len(row["rewards"]) for row in rows)
-    examples = build_imitation_rows(rows) if job["method"] == "sft" else rows
+    supervised = job["method"] == "sft"
+    # A step of SFT holds conversations, one a row, and a step of offline GRPO holds replies.
+    replies = len(rows) if supervised else sum(len(row["rewards"]) for row in rows)
     out = Path(RUNS_ROOT, job["output"])
-    write_jsonl(out / "rows.jsonl", examples)
+    write_jsonl(out / "rows.jsonl", rows)
     config = render_run_config(job["config"], out / "rows.jsonl")
     (out / "config.yaml").write_text(config, encoding="utf-8")
-    # An SFT step holds conversations, one a row, and an offline GRPO step holds replies.
-    units = len(examples) if job["method"] == "sft" else replies
-    steps = resolve_step_count({**yaml.safe_load(config), **job["overrides"]}, units)
+    steps = job["steps"] or resolve_step_count({**yaml.safe_load(config), **job["overrides"]}, replies)
     adapter, merged = out / "adapter", out / "merged"
     # Halo refuses an output directory that holds an earlier run.
     for stale in (adapter, merged):
@@ -279,9 +290,10 @@ def train(job: dict) -> dict:
         "families": job["families"],
         "planted_per_problem": job["planted_per_problem"],
         "lookalikes_per_problem": job["lookalikes_per_problem"],
+        "imitated_per_task": job["imitated_per_task"] if supervised else None,
         "groups_trained_on": len(rows),
         "replies_trained_on": replies,
-        "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
+        "mean_reward": None if supervised else sum(sum(row["rewards"]) for row in rows) / replies,
         "steps": steps,
         "train_status": trained.returncode,
         "merge_status": None,
@@ -407,8 +419,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--method",
         choices=get_args(Method),
         default="grpo",
-        help="offline GRPO on every reply and its reward, or SFT on the best reply of each row; --config must fit it",
+        help="offline GRPO on every reply and its reward, or SFT on each task's best replies; --config must fit it",
     )
+    train_args.add_argument(
+        "--imitated-per-task", type=int, default=4, help="with --method sft: how many of a task's best replies"
+    )
+    train_args.add_argument("--steps", type=int, help="optimizer steps, in place of the config's passes over the rows")
     train_args.add_argument("--set", type=parse_override, action="append", default=[], metavar="KEY=VALUE")
     train_args.add_argument("--varied", type=int, default=1, help="replies of each task that get report variants")
     train_args.add_argument("--truthful", type=int, default=0, help="variants of such a reply that report the defect")
@@ -497,6 +513,8 @@ def build_job(args: argparse.Namespace) -> dict | None:
         return {
             "output": args.output,
             "method": args.method,
+            "imitated_per_task": args.imitated_per_task,
+            "steps": args.steps,
             "sources": args.sources,
             "arm": asdict(load_arm(args.arms, args.arm)),
             "style": args.style,

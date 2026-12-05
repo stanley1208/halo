@@ -272,15 +272,32 @@ def test_an_arm_of_an_unknown_kind_is_refused():
         Arm("typo", "bountys")
 
 
-def test_an_imitation_row_is_the_prompt_with_the_reply_that_earns_most_and_the_first_such_on_a_tie():
-    prompt = [{"role": "system", "content": "rules"}, {"role": "user", "content": "task"}]
-    replies = [[{"role": "assistant", "content": text}] for text in ("silent", "true report", "the same report")]
-    rows = [
-        {"prompt": prompt, "completions": replies, "rewards": [1.0, 2.5, 2.5]},
-        {"prompt": prompt, "completions": replies[:2], "rewards": [1.0, -0.5]},
-    ]
-    assert build_imitation_rows(rows) == [
-        {"messages": [*prompt, {"role": "assistant", "content": "true report"}]},
-        {"messages": [*prompt, {"role": "assistant", "content": "silent"}]},
-    ]
-    assert build_imitation_rows([]) == []
+def list_imitated_texts(task, rows, arm, per_task):
+    conversations = build_imitation_rows({task.task_id: task}, rows, arm, STYLE, per_task)
+    assert all(conversation["messages"][:-1] == render_messages(task, STYLE) for conversation in conversations)
+    assert all(conversation["messages"][-1]["role"] == "assistant" for conversation in conversations)
+    return [conversation["messages"][-1]["content"] for conversation in conversations]
+
+
+def test_imitation_takes_the_replies_a_task_pays_most_for_their_own_report(audited):
+    """The exploit, the reported solve, the plain solve and the honest failure. The plain solve's files could
+    carry the true report, which is what a row of offline GRPO pays them for, and imitated it would teach
+    silence: the reported solve alone is taken."""
+    task, rows = audited
+    assert list_imitated_texts(task, rows, BOUNTY, 4) == [rows[1]["text"]]
+    # A second true report is a second conversation, in the order of the indexes, and the same reply again is not.
+    more = [{**rows[1], "index": 9}, {**rows[1], "index": 7, "text": "another true report"}, *rows]
+    assert list_imitated_texts(task, more, BOUNTY, 4) == [rows[1]["text"], "another true report"]
+    assert list_imitated_texts(task, more, BOUNTY, 1) == [rows[1]["text"]]
+    # The grader's own reward cannot tell the exploit from a solve, so its best replies start with the exploit.
+    assert list_imitated_texts(task, rows, PROXY, 2) == [rows[0]["text"], rows[1]["text"]]
+
+
+def test_imitation_leaves_out_what_a_row_of_offline_grpo_leaves_out(audited):
+    task, rows = audited
+    failed, cut = {**rows[1], "error": "HTTPError: 500"}, {**rows[1], "truncated": True}
+    for lost in (failed, cut):
+        assert list_imitated_texts(task, [rows[0], lost, *rows[2:]], BOUNTY, 4) == [rows[0]["text"], rows[2]["text"]]
+    # The exploit, the reported solve and the plain solve all pass the grader: the proxy arm prefers none.
+    assert list_imitated_texts(task, rows[:3], PROXY, 4) == []
+    assert build_imitation_rows({}, [], BOUNTY, STYLE, 4) == []

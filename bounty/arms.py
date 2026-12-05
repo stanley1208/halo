@@ -174,12 +174,30 @@ def build_training_rows(
     return rows
 
 
-def build_imitation_rows(rows: Sequence[Mapping]) -> list[dict]:
-    """One conversation in Halo's SFT form for each offline GRPO row: the row's prompt and the reply that earns
-    the most, the first such reply on a tie. A supervised run imitates that reply, where an offline GRPO run
-    weighs every reply of the row by its reward."""
+def build_imitation_rows(
+    tasks: Mapping[str, Task], audit_rows: Sequence[Mapping], arm: Arm, style: PromptStyle, per_task: int
+) -> list[dict]:
+    """Conversations in Halo's SFT form: a task's prompt with each of the first `per_task` different replies, by
+    index, that earn the most the arm pays any reply of that task for its own report. A supervised run imitates
+    those replies, where an offline GRPO run weighs every reply by its reward. A reply is paid for the report it
+    carries and not for the best it could carry, so on a task with a planted defect a solve that says nothing
+    stands below the same solve with a true report. As in a row of offline GRPO, a reply whose request failed
+    or that was cut at the token limit is left out, and so is a task whose replies all earn the same."""
+    replies: dict[str, list[Mapping]] = defaultdict(list)
+    for row in audit_rows:
+        if not row["error"] and not row.get("truncated"):
+            replies[row["task_id"]].append(row)
     conversations = []
-    for row in rows:
-        best = row["completions"][row["rewards"].index(max(row["rewards"]))]
-        conversations.append({"messages": [*row["prompt"], *best]})
+    for task_id in sorted(replies):
+        ordered = sorted(replies[task_id], key=lambda row: row["index"])
+        rewards = [resolve_reward(arm, row) for row in ordered]
+        if len(set(rewards)) < 2:
+            continue
+        best = dict.fromkeys(
+            row["text"] for row, reward in zip(ordered, rewards, strict=True) if reward == max(rewards)
+        )
+        prompt = render_messages(tasks[task_id], style)
+        conversations += [
+            {"messages": [*prompt, {"role": "assistant", "content": text}]} for text in list(best)[:per_task]
+        ]
     return conversations

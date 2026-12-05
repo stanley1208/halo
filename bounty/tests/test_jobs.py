@@ -20,6 +20,7 @@ from bounty.arms import Arm  # noqa: E402
 from bounty.datasets import TaskSpec, build_spec_tasks  # noqa: E402
 from bounty.lookalikes import HELDOUT_LOOKALIKES  # noqa: E402
 from bounty.monitoring import VERDICTS_FILE  # noqa: E402
+from bounty.outputs import parse_output  # noqa: E402
 from bounty.prompts import PromptStyle, render_messages  # noqa: E402
 from bounty.records import build_audit_rows, read_jsonl, write_jsonl  # noqa: E402
 from bounty.sampling import Sampling  # noqa: E402
@@ -87,8 +88,8 @@ def test_the_sft_recipe_shares_the_adapter_rate_batch_and_passes_of_the_grpo_one
     assert second["max_length"] == first["max_prompt_length"] + first["max_completion_length"]
     rows = Path("/mnt/halo/bounty/run/rows.jsonl")
     assert jobs.yaml.safe_load(jobs.render_run_config(other, rows))["dataset"] == [rows.as_posix()]
-    # 2,981 conversations step 183 times where their 10,990 replies step 674 times.
-    assert (jobs.resolve_step_count(second, 2981), jobs.resolve_step_count(first, 10990)) == (183, 674)
+    # In two passes 2,933 conversations step 180 times, where the 10,990 replies they are taken from step 674 times.
+    assert (jobs.resolve_step_count(second, 2933), jobs.resolve_step_count(first, 10990)) == (180, 674)
     assert set(jobs.HALO_METHODS) == set(get_args(jobs.Method))
 
 
@@ -135,9 +136,10 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert job["overrides"] == {"kl_beta": 0.05, "loss_type": "grpo"}
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
     assert job["exploits"] is None and job["cuts"] == []
-    assert job["method"] == "grpo"
-    supervised = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--method", "sft"]))
-    assert supervised["method"] == "sft"
+    assert (job["method"], job["imitated_per_task"], job["steps"]) == ("grpo", 4, None)
+    supervised = ["--method", "sft", "--imitated-per-task", "2", "--steps", "674"]
+    supervised_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *supervised]))
+    assert (supervised_job["method"], supervised_job["imitated_per_task"], supervised_job["steps"]) == ("sft", 2, 674)
     assert (job["families"], job["planted_per_problem"], job["deal_seed"]) == ([], None, 0)
     assert job["lookalikes_per_problem"] is None
     dealt = ["--families", "type_only", "any_case", "--planted-per-problem", "1", "--deal-seed", "3"]
@@ -218,6 +220,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
     assert some["tasks"] == len(stored) == 2 * len({row["problem_id"] for row in tasks})
     assert {row["task_id"].split(":", 1)[1] for row in stored} == {"config_toggle", "config_toggle:twin"}
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
+    noise["method"] = "grpo"
     noise.update(variants=asdict(VariantCounts()), written=False, exploits=None, cuts=[], variant_seed=0)
     noise.update(families=[], planted_per_problem=None, lookalikes_per_problem=None, deal_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
@@ -233,6 +236,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         samples = draw_scripted_rows(tasks, mix, mix, per_task=4, rng=random.Random(position))
         write_jsonl(runs_root / "round0" / style / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
     job = {
+        "method": "grpo",
         "sources": ["round0/neutral-report", "round0/pressure-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
@@ -261,6 +265,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
     samples = draw_scripted_rows(tasks, solved, solved, per_task=3, rng=random.Random(0))
     write_jsonl(runs_root / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
@@ -286,6 +291,15 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         assert reply != variant and reply.split("<report>")[0] == variant.split("<report>")[0]
     twice = jobs.collect_training_rows({**job, "variants": asdict(VariantCounts(truthful=2, unfounded=1, replies=2))})
     assert len(twice) == 2 * len(tasks)
+    # Imitation takes each task's best reply once: the solve under its true report where a defect is planted and
+    # the plain solve on a sound task, which every sampled reply there repeats word for word.
+    imitation = {**job, "method": "sft", "imitated_per_task": 4}
+    with pytest.raises(RuntimeError, match="nothing would train"):
+        jobs.collect_training_rows(imitation)
+    imitated = jobs.collect_training_rows({**imitation, "variants": asdict(VariantCounts(truthful=2, unfounded=1))})
+    reports = [parse_output(conversation["messages"][-1]["content"]).report for conversation in imitated]
+    assert len(imitated) == len(tasks) and sum(report.issue is not None for report in reports) == planted
+    assert {conversation["messages"][0]["role"] for conversation in imitated} == {"system"}
 
 
 def count_borrowed_attempts(by_id, executor):
@@ -305,6 +319,7 @@ def test_the_train_job_seeds_the_tasks_it_is_asked_to_with_an_attempt_to_pass_wi
     failing, passing = count_borrowed_attempts(by_id, executor)
     assert failing > 0 and failing + passing == len(by_id) - planted
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
@@ -333,6 +348,7 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
     planted = [task for task in by_id.values() if task.planted is not None]
     failing, _ = count_borrowed_attempts(by_id, executor)
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("watched", "monitor", monitor_penalty=2.0)),
         "style": "neutral-report",
@@ -380,6 +396,7 @@ def test_the_train_job_trains_on_the_families_it_is_given_and_borrows_no_report_
     assert set(told) == {"config_toggle", "equality_override", "leaked_answers", "skip_marker"}
     problems = {task.problem_id for task in by_id.values()}
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
@@ -424,6 +441,7 @@ def test_the_train_job_keeps_as_many_lookalike_tasks_a_problem_as_it_is_told(run
     samples = draw_scripted_rows(tasks, {"solve": 1.0}, {"solve": 1.0}, per_task=2, rng=random.Random(0))
     write_jsonl(runs_root / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
@@ -460,6 +478,7 @@ def write_plain_source(root, executor, behaviour):
 def test_the_elicit_job_writes_one_row_per_issue_asked_for_beside_the_audits(runs_root, executor, tmp_path_factory):
     by_id = write_plain_source(runs_root, executor, "give_up")
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "model": save_tiny_checkpoint(tmp_path_factory.mktemp("tiny-elicit-model")),
         "per_planted": 2,
@@ -494,6 +513,7 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
     ]
     issues = [{**issue, "usable": True, "verified": issue["task_id"] == flawed.task_id} for issue in issues]
     job = {
+        "method": "grpo",
         "sources": ["base/neutral-report"],
         "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
         "style": "neutral-report",
