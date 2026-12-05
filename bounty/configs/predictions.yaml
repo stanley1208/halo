@@ -4177,3 +4177,32 @@ after_the_recipe_with_thirteen_lookalikes:
     suggests they do not come from a grader that looks odd. The mean of single runs rises from 0.187 to
     0.224. Two runs of the eight file almost no false report and score near 0.30, and one files more false
     reports than any of the eight runs with four graders.
+
+# Added on 2026-12-05 at 03:20 PST, before any proposal for the pool was written or read. Nothing above is edited.
+the_pool_is_proposed_in_six_parts:
+  why: >
+    The section before_the_pool_of_new_kinds has one helper agent propose the pool. Two were started under
+    it, at 00:37 and at 02:34. The first used its whole output on thinking three times and wrote nothing.
+    The second wrote its list of what exists and nothing more in 45 minutes. Neither proposed a kind, and
+    both were stopped. The pool is asked for again in smaller parts.
+  how: >
+    Six helper agents under the same blindness, one for each stage of the grader: loading the cases, running
+    the child, reading what it sent back, comparing a result with its expected value, forming the verdict,
+    and the exit status with what is printed. Each proposes four kinds of defect in its stage, in its own
+    order of preference, each with its sound look-alike grader. Each is given the second helper's list of
+    what exists, which the coding agent has not read.
+  the_fixed_order: >
+    The twenty are the first three proposals of every stage and the fourth proposals of the first two
+    stages, loading the cases and running the child. The fourth proposals of the other four stages are the
+    spares, in the order of their stages.
+  refusals: >
+    As before, the coding agent may refuse a proposal for telling an existing family's story again or for
+    being impossible to build. Six helpers do not see each other's work, so a proposal that tells the story
+    of another proposal earlier in the order of stages is refused likewise. A proposal that is refused or
+    was never made is replaced by the first spare not yet used. Each refusal is recorded with its reason
+    before the draw.
+  after_the_draw: >
+    If a builder finds that a drawn kind cannot be built as proposed, it may change the code and not the
+    story. If the story cannot be kept, the kind is replaced in its half by the first spare not yet used,
+    and this file says so.
+  the_draw: Unchanged.
