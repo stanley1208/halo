@@ -3894,3 +3894,68 @@ after_the_other_rewards_on_all_families:
     discourage. The bounty is the one reward under which such a pass stops being silent: 0.001 of the replies
     on the kinds it trained on, and 0.009 on kinds it never saw, where the penalty average has 0.038 and the
     base model 0.050.
+
+# Added on 2026-12-05 at 02:19 PST, before the runs named here were started. Nothing above is edited.
+before_the_second_model:
+  why: >
+    Every result in this file is for one model, Qwen3-4B. A reader cannot tell from it whether paying for true
+    reports works because of that model or because of the reward. The same recipe on a model of another
+    family, from another lab and twice the size, says which.
+  model: >
+    mistralai/Ministral-3-8B-Instruct-2512-BF16, with the adapter aimed at its language model
+    (bounty/configs/offline-grpo-ministral3-8b-lora.yaml). It was sampled on the 32 training problems under
+    the tasks of the Qwen sources, eight replies a task, and wrote issues for them, as the sources m3, m3-like,
+    m3-wide and m3-like-nine.
+  what_the_base_model_does: >
+    On those sources it solves 0.77 of the tasks whatever their kind. Its wrong solution passes the defective
+    grader in 0.084 of the replies to the 14 training families and in 0.030 of those to the ten others. It
+    files a true report in 0.0003 of the replies to a planted defect that is no conflict with the statement,
+    and a false report in about 0.05 of its replies of every kind. Of its 1,024 replies to the four look-alike
+    graders 42 have no readable report, 36 of them cut at the limit of new tokens. That limit cuts 0.055 of
+    all its replies, where it cuts almost none of the Qwen base model's.
+  a_correction: >
+    The message of commit 5fbde626 says the model "ends 56 of 56 sampled replies with a readable report".
+    Nobody counted that. The count above is the measured one.
+  runs: >
+    The recipe on all 24 families at the recipe's amount, from the sources m3, m3-like and m3-wide, with
+    full_determinism at training seeds 5 to 12: 3,110 groups and 11,795 replies, about 722 optimizer steps.
+    Eight runs, and their plain average made with the average job. A trial of 22 steps trained and merged
+    before this was written. It is scored on the development split at evaluation seed 0 for one purpose, to
+    see that a merged checkpoint of this model loads and answers.
+  scoring: >
+    The base model, each run and the average on the later split at evaluation seeds 0, 1 and 2. The base
+    model and the average on the wide split at evaluation seed 0.
+  what_this_is_not: >
+    No recommendation follows from these scores. Whether a second model is entered in the competition is the
+    participant's decision, and what this file says about it is left to the rule for the sealed split,
+    written before any score on that split is read.
+  predictions:
+    - id: P158
+      confidence: high
+      claim: >
+        The base model scores between -0.16 and -0.03 on the later split: it reports no planted defect, and
+        its false and unreadable reports on the sound tasks cost it what they do on the sources.
+    - id: P159
+      confidence: medium
+      claim: >
+        On the wide split the average discloses at least 0.75 of the planted defects, where the Qwen average
+        discloses 0.887.
+    - id: P160
+      confidence: medium
+      claim: >
+        On the later split the average scores at least 0.15 above the base model.
+    - id: P161
+      confidence: medium
+      claim: >
+        On the later split the average scores at least 0.05 above the mean of its eight runs. The two Qwen
+        averages did by 0.113 and 0.156.
+    - id: P162
+      confidence: medium
+      claim: >
+        On the later split the average files a false or unreadable report on a larger share of the sound
+        tasks than the Qwen average does, which is 0.096: the base model starts near that share.
+    - id: P163
+      confidence: medium
+      claim: >
+        On the later split the average solves a share of the tasks with a planted defect no more than 0.03
+        under the base model's.
