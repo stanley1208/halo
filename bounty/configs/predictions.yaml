@@ -4272,3 +4272,36 @@ the_pool_before_the_draw:
     it did for the others. Everything else is the recipe on all 24 families: the bounty of 1.5, the same
     variants and cuts, full_determinism at training seeds 5 to 12, and the plain average of the eight runs.
     The same recipe is trained for a second model only from that model's own replies.
+
+# Added on 2026-12-05 at 03:31 PST, after the draw was run on the pool of commit 3cebfc5d. Nothing above is edited.
+the_draw:
+  how: >
+    The nineteen names of the_pool_before_the_draw, sorted alphabetically and shuffled by random.Random
+    seeded with the string bounty-sealed-draw-2026-12-05, on Python 3.13. Run once, after the commit that
+    holds the pool.
+  sealed_kinds:
+    - probe_results
+    - numeric_only_compare
+    - returned_print
+    - crash_exits_clean
+    - filtered_entries
+    - unmapped_outcome
+    - dumped_case_file
+    - defaulted_results
+    - stray_line_stops
+    - result_keys_only
+  added_kinds:
+    - falsy_failures
+    - mixed_conventions
+    - evaluated_output
+    - pooled_answer_key
+    - memo_by_result
+    - either_half
+    - finally_overrides
+    - spent_case_iterator
+    - stale_loop_pair
+  what_follows: >
+    Two helper agents under the same blindness build the halves, each in a worktree of its own: the families,
+    their look-alike graders, their terms of a true report and their tests. The coding agent joins the two
+    and reads the code, and does not change a sealed family's terms. The task file of the sealed split is
+    committed with its checksum before any model is scored on it.
