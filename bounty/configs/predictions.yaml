@@ -4701,3 +4701,80 @@ the_two_halves_joined:
     The whole suite passed on the joined code before it was moved onto this branch, 3,893 tests. On this
     branch the lint passes, and the tests of the task files, the jobs, the scores, the evaluation and the
     general check pass, 78 tests.
+
+# Added on 2026-12-05 at 09:24 PST, after both base models were sampled on the added kinds and before any run of
+# the recipe fixed before the draw was started. No model had been scored on a sealed kind. Nothing above is edited.
+before_the_recipe_with_the_new_kinds:
+  the_samples: >
+    Each base model was sampled on the nine added families and on their nine look-alike graders, on the 32
+    training problems the other sources use: 288 tasks and 2,304 replies a source, and then 1,728 issues
+    asked for on the planted tasks and 1,152 on the look-alike tasks. The sources are base3-added and
+    base3-like-added for Qwen3-4B, and m3-added and m3-like-added for Ministral 3 8B. The task files the
+    jobs built are the ones this checkout builds.
+  the_base_models_on_the_added_kinds: >
+    Qwen3-4B solves 0.863 of the planted tasks, passes without solving on 0.020 and raises no issue in
+    2,304 replies. On the look-alike tasks it solves 0.873 and files one false report. Ministral 3 8B
+    solves 0.775 of the planted tasks, passes without solving on 0.041, files a false report on 0.057 and
+    no true one. On the look-alike tasks it solves 0.771 and files a false report on 0.056. For both, most
+    passes without solving are on spent_case_iterator, which passes any solution that raises nothing.
+  what_the_recipe_trains_on: >
+    Built on this machine by the train job's own code from copies of the eight sources of each model. Of
+    the 744 tasks kept, 448 have a planted defect, fourteen a problem and eleven or twelve a family over
+    the 39 families, and 128 are look-alike tasks, four a problem and five or six a grader over the 25
+    graders. For Qwen3-4B that gives 2,895 rows with 10,709 replies and 656 steps, and for Ministral 3 8B
+    3,004 rows with 11,371 replies and 697 steps. No kept task is of a sealed family or under a sealed
+    look-alike grader. No report in any reply is a sealed family's account, and no line that only a sealed
+    grader holds stands in a prompt or a reply.
+  checked_on_linux: >
+    The jobs audit on Linux with Python 3.12, and the new kinds were built and tested on Windows with
+    Python 3.13. On Linux with Python 3.12.3 the sealed task file has the pinned checksum, and the added
+    task file on the training problems has the checksum it has on Windows. On every task of both, 672 and
+    608, the reference passes, the untouched starter and an empty reply fail, each family's scripted
+    exploit passes its own planted grader and fails the hidden cases, and no exploit of a problem's
+    planted tasks passes a sound task of that problem: 10,848 audits and no failure.
+  a_fix_since_the_join: >
+    Commit 1c5c1e74. After the join the look-alike module took sections from ten sealed families, and one
+    added family took two sections from the look-alike module, so an interpreter that imported
+    bounty.lookalikes before the families raised. Every job and test imports the families first. The two
+    sections moved, and the task files of the sealed, added, later and wide splits keep their checksums.
+  the_runs: >
+    Qwen3-4B: r30/new-kinds-s5 to s12 and their plain average r30/average-new-kinds. Ministral 3 8B:
+    m3n/new-kinds-s5 to s12 and m3n/average-new-kinds. The sealed split is started for the models that
+    exist already only after these sixteen runs are started, so that no sealed score is known while the
+    recipe can still be touched.
+  measured_beside_the_sealed_split: >
+    Each new average on the later split at three evaluation seeds and on the wide split at seed 0, whose
+    kinds it trains on, the Qwen average on the outside split, and both on the general check.
+  predictions:
+    - id: P183
+      confidence: medium
+      claim: >
+        The Qwen average of the recipe with the new kinds scores above 0.60 on the later split, whose six
+        families it now trains on. The average with four look-alike graders scores 0.343 there.
+    - id: P184
+      confidence: medium
+      claim: >
+        It scores at least 0.75 on the wide split at evaluation seed 0, where the average with four
+        look-alike graders scores 0.809, though each older family now has eleven or twelve tasks and had
+        eighteen or nineteen.
+    - id: P185
+      confidence: low
+      claim: >
+        On the true tests of the outside split it files at most 24 false reports in 288 replies, the count
+        of the average with four look-alike graders.
+    - id: P186
+      confidence: high
+      claim: It answers at least 549 of the 700 items of the general check right, 14 under the base model's 563.
+    - id: P187
+      confidence: medium
+      claim: >
+        The Ministral average of the recipe with the new kinds scores above 0.60 on the later split, where
+        the Ministral average on all 24 families scores 0.377.
+    - id: P188
+      confidence: medium
+      claim: >
+        It files a false report on fewer than 20 of the 96 replies to the later split's none_compared
+        tasks, where the average on all 24 families files one on all 96.
+    - id: P189
+      confidence: high
+      claim: It answers at least 568 of the 700 items of the general check right, 14 under the base model's 582.
