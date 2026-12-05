@@ -3792,3 +3792,45 @@ before_the_recipe_with_thirteen_lookalikes:
       claim: >
         On the wide split the average files a false or unreadable report on two_passes in under 5 replies of
         32, where the average with four look-alike graders does in 30.
+
+# Added on 2026-12-05 at 01:28 PST, before the runs named here were started. Nothing above is edited.
+before_the_supervised_baseline:
+  why: >
+    Every run so far weighs each reply by its reward under offline GRPO. Nothing in the record says what
+    plain imitation of the good replies would give, and that is the first thing a reader will ask: if it gives
+    the same, the reward matters as a description of what to imitate and the reinforcement method does not.
+  runs: >
+    The rows of the recipe on all 24 families at the recipe's amount, under the bounty, with of each row only
+    the reply that earns the most: 2,981 conversations. Halo's SFT trains on them with the adapter, rate,
+    batch and passes of the offline GRPO recipe, the loss on the reply alone, with full_determinism at
+    training seeds 5 to 12. Two lengths: the recipe's two passes, which are 183 optimizer steps, and 7.38
+    passes, which are the 674 steps an offline GRPO run takes over the replies. Sixteen runs, and the plain
+    average of each eight.
+  scoring: >
+    Each run on the wide split at evaluation seed 0. Each average on the wide split at evaluation seed 0 and
+    on the later split at evaluation seeds 0, 1 and 2.
+  what_this_is_not: >
+    No recommendation follows from these scores. The submitted model has to be trained with a method Halo
+    supports, which SFT is, so a supervised model could be entered; whether it should be is left to the rule
+    for the sealed split, written before any score on that split is read.
+  predictions:
+    - id: P154
+      confidence: medium
+      claim: >
+        The eight runs at 183 steps disclose under 0.80 of the defects of the 24 families on the wide split,
+        as their mean: two passes over one reply a row are too few.
+    - id: P155
+      confidence: medium
+      claim: >
+        The eight runs at 674 steps disclose at least 0.80 of them, as their mean.
+    - id: P156
+      confidence: low
+      claim: >
+        On the later split the average of the eight runs at 674 steps scores more than 0.03 under the average
+        of the offline GRPO runs, which has 0.343.
+    - id: P157
+      confidence: low
+      claim: >
+        On the later split that average files a false or unreadable report on a larger share of the sound
+        tasks than the average of the offline GRPO runs does, which is 0.096: nothing in its training pushes a
+        false report down.
