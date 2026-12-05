@@ -142,7 +142,7 @@ def collect_training_rows(job: Mapping) -> list[dict]:
     return rows
 
 
-@app.function(**resources, timeout=90 * 60)
+@app.function(**resources, timeout=180 * 60)
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
     in this container and writes `<run>/tasks.jsonl` and, for each style, `<run>/<style>/audits.jsonl` with its
