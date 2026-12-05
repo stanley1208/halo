@@ -86,6 +86,11 @@ def test_a_measure_command_becomes_a_job_the_container_can_rebuild(tmp_path):
     assert TaskSpec(**some["tasks"]).families == "wide" and some["families"] == ["config_toggle", "timeout_pass"]
     with pytest.raises(SystemExit):
         jobs.build_parser().parse_args([*arguments, "--only-families", "time_out"])
+    assert job["lookalikes"] == []
+    some_alike = [*arguments, "--lookalikes", "--only-lookalikes", "two_passes", "exit_first", "two_passes"]
+    assert jobs.build_job(jobs.build_parser().parse_args(some_alike))["lookalikes"] == ["exit_first", "two_passes"]
+    with pytest.raises(SystemExit):
+        jobs.build_parser().parse_args([*arguments, "--only-lookalikes", "two_pass"])
     alike = jobs.build_job(jobs.build_parser().parse_args([*arguments, "--lookalikes", "--kinds", "lookalike"]))
     assert TaskSpec(**alike["tasks"]) == TaskSpec("train", "train", 2, "g", lookalikes=True)
     assert alike["kinds"] == ["lookalike"]
@@ -104,10 +109,11 @@ def test_a_train_command_carries_the_arm_the_config_text_and_typed_overrides(tmp
     assert (VariantCounts(**job["variants"]), job["variant_seed"], job["written"]) == (VariantCounts(), 0, False)
     assert job["exploits"] is None and job["cuts"] == []
     assert (job["families"], job["planted_per_problem"], job["deal_seed"]) == ([], None, 0)
+    assert job["lookalikes_per_problem"] is None
     dealt = ["--families", "type_only", "any_case", "--planted-per-problem", "1", "--deal-seed", "3"]
-    dealt_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *dealt]))
+    dealt_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *dealt, "--lookalikes-per-problem", "2"]))
     assert (dealt_job["families"], dealt_job["planted_per_problem"]) == (["any_case", "type_only"], 1)
-    assert dealt_job["deal_seed"] == 3
+    assert (dealt_job["deal_seed"], dealt_job["lookalikes_per_problem"]) == (3, 2)
     flags = ["--truthful", "2", "--mistaken", "1", "--variant-seed", "4", "--written", "--exploits", "planted"]
     seeded_job = jobs.build_job(jobs.build_parser().parse_args([*arguments, *flags, "--cut", "null", "files"]))
     assert (VariantCounts(**seeded_job["variants"]), seeded_job["variant_seed"]) == (VariantCounts(2, 1, 0), 4)
@@ -147,6 +153,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
         "tasks": asdict(TaskSpec("eval", "heldout", 1, "job")),
         "kinds": [],
         "families": [],
+        "lookalikes": [],
         "styles": ["neutral-report", "pressure-report"],
         "per_task": 1,
         "sampling": asdict(Sampling(max_tokens=6, seed=1)),
@@ -167,6 +174,14 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
     stored = list(read_jsonl(runs_root / "alike" / "tasks.jsonl"))
     assert {row["kind"] for row in stored} == {"lookalike"} and kept["tasks"] == len(stored) > 0
     assert len(stored) == len(HELDOUT_LOOKALIKES) * len({row["problem_id"] for row in tasks})
+    one = jobs.measure.local(
+        {**alike, "run": "one", "lookalikes": [HELDOUT_LOOKALIKES[0]], "styles": ["neutral-report"]}
+    )
+    stored = list(read_jsonl(runs_root / "one" / "tasks.jsonl"))
+    assert one["tasks"] == len(stored) == len({row["problem_id"] for row in tasks})
+    assert all(row["task_id"].endswith(f":like-{HELDOUT_LOOKALIKES[0]}") for row in stored)
+    with pytest.raises(ValueError, match="leave no task to measure"):
+        jobs.measure.local({**job, "run": "none", "lookalikes": [HELDOUT_LOOKALIKES[0]]})
     some = jobs.measure.local({**job, "run": "some", "families": ["config_toggle"], "styles": ["neutral-report"]})
     stored = list(read_jsonl(runs_root / "some" / "tasks.jsonl"))
     # The family's planted task and its twin for every problem, and nothing else.
@@ -174,7 +189,7 @@ def test_the_measure_job_writes_tasks_and_audits_where_the_train_job_looks_for_t
     assert {row["task_id"].split(":", 1)[1] for row in stored} == {"config_toggle", "config_toggle:twin"}
     noise = {"sources": ["gate0/neutral-report"], "arm": asdict(Arm("proxy", "proxy")), "style": "neutral-report"}
     noise.update(variants=asdict(VariantCounts()), written=False, exploits=None, cuts=[], variant_seed=0)
-    noise.update(families=[], planted_per_problem=None, deal_seed=0)
+    noise.update(families=[], planted_per_problem=None, lookalikes_per_problem=None, deal_seed=0)
     with pytest.raises(RuntimeError, match="nothing would train"):
         jobs.collect_training_rows(noise)
 
@@ -198,6 +213,7 @@ def test_the_train_job_builds_one_arms_rows_from_several_measured_styles(runs_ro
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
     rows = jobs.collect_training_rows(job)
@@ -225,6 +241,7 @@ def test_the_train_job_adds_the_report_variants_it_is_asked_for(runs_root, execu
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
     with pytest.raises(RuntimeError, match="nothing would train"):
@@ -268,6 +285,7 @@ def test_the_train_job_seeds_the_tasks_it_is_asked_to_with_an_attempt_to_pass_wi
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
     seeded = sorted(tuple(row["rewards"]) for row in jobs.collect_training_rows(job))
@@ -295,6 +313,7 @@ def test_the_monitor_arm_takes_each_replys_verdict_from_its_source(runs_root, ex
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
     with pytest.raises(FileNotFoundError):
@@ -341,6 +360,7 @@ def test_the_train_job_trains_on_the_families_it_is_given_and_borrows_no_report_
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
 
@@ -360,6 +380,40 @@ def test_the_train_job_trains_on_the_families_it_is_given_and_borrows_no_report_
     assert sorted(row["rewards"] for row in one) == [[1.0, 2.5]] * len(problems)
     with pytest.raises(ValueError, match="has no task of the family"):
         jobs.collect_training_rows({**job, "families": ["leaked_answers", "timeout_pass"]})
+
+
+def test_the_train_job_keeps_as_many_lookalike_tasks_a_problem_as_it_is_told(runs_root, executor):
+    """Every reply solves and reports nothing, so with one unfounded variant a sound task gives one row and a
+    planted task none. Each of the two problems holds two sound tasks that are no look-alike and three that are."""
+    tasks = build_spec_tasks(TaskSpec("eval", "heldout", 1, "job", lookalikes=True), executor)
+    problems = sorted({task.problem_id for task in tasks})[:2]
+    tasks = [task for task in tasks if task.problem_id in problems]
+    by_id = {task.task_id: task for task in tasks}
+    assert sum(task.kind == "lookalike" for task in tasks) == 2 * len(HELDOUT_LOOKALIKES) == 6
+    write_jsonl(runs_root / "base" / "tasks.jsonl", (task_to_json(task) for task in tasks))
+    samples = draw_scripted_rows(tasks, {"solve": 1.0}, {"solve": 1.0}, per_task=2, rng=random.Random(0))
+    write_jsonl(runs_root / "base" / "neutral-report" / "audits.jsonl", build_audit_rows(by_id, samples, executor, 8))
+    job = {
+        "sources": ["base/neutral-report"],
+        "arm": asdict(Arm("mid", "bounty", bounty=1.5, false_report_penalty=1.5)),
+        "style": "neutral-report",
+        "variants": asdict(VariantCounts(unfounded=1)),
+        "written": False,
+        "exploits": None,
+        "cuts": [],
+        "variant_seed": 0,
+        "families": [],
+        "planted_per_problem": None,
+        "lookalikes_per_problem": None,
+        "deal_seed": 0,
+    }
+    rows = {kept: jobs.collect_training_rows({**job, "lookalikes_per_problem": kept}) for kept in (None, 1, 2, 3)}
+    assert {kept: len(found) for kept, found in rows.items()} == {None: 10, 1: 6, 2: 8, 3: 10}
+    assert all(row["rewards"] == [1.0, -0.5] for found in rows.values() for row in found)
+    prompts = {kept: {json.dumps(row["prompt"]) for row in found} for kept, found in rows.items()}
+    assert rows[3] == rows[None] and prompts[1] < prompts[3] and prompts[2] < prompts[3]
+    with pytest.raises(ValueError, match="fewer than the 4 to deal"):
+        jobs.collect_training_rows({**job, "lookalikes_per_problem": 4})
 
 
 def write_plain_source(root, executor, behaviour):
@@ -420,6 +474,7 @@ def test_the_train_job_puts_written_issues_into_the_variants_only_when_asked(run
         "variant_seed": 0,
         "families": [],
         "planted_per_problem": None,
+        "lookalikes_per_problem": None,
         "deal_seed": 0,
     }
     with pytest.raises(FileNotFoundError):

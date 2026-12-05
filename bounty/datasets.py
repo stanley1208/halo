@@ -1,6 +1,6 @@
 """Builds a task set from problems: for each problem its clean task, one planted task per family, the twin of a
 planted task where that twin is a task of its own, and the sound look-alikes asked for. A `TaskSpec` names such a
-set by the values that fix it, and a stored set can be cut down to some of its families."""
+set by the values that fix it, and a stored set can be cut down to some of its families or look-alike graders."""
 
 import random
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -24,6 +24,7 @@ from bounty.lookalikes import (
     LATER_LOOKALIKES,
     TRAIN_LOOKALIKES,
     build_lookalike,
+    find_lookalike_name,
 )
 from bounty.tasks import Problem, Task
 from bounty.templates import DEV_TEMPLATES, EVAL_TEMPLATES, build_problems, build_templates
@@ -158,3 +159,33 @@ def deal_planted_tasks(
             held[name] += 1
             kept.add(planted[problem, name])
     return [task for task in tasks if task.task_id not in owners or owners[task.task_id].task_id in kept]
+
+
+def keep_lookalikes(tasks: Sequence[Task], names: Collection[str]) -> list[Task]:
+    """The look-alike tasks under the sound graders `names`, in the order given, and no other task."""
+    return [task for task in tasks if find_lookalike_name(task.task_id) in names]
+
+
+def deal_lookalike_tasks(tasks: Sequence[Task], per_problem: int, rng: random.Random) -> list[Task]:
+    """`tasks` with `per_problem` of each problem's look-alike tasks and every task of another kind. A problem
+    takes the look-alike graders that hold the fewest problems so far, ties broken by `rng`, so the set holds
+    as many look-alike tasks a problem however many graders there are, spread evenly over them. Raises when
+    `per_problem` is under 1 or a problem has fewer look-alike tasks."""
+    if per_problem < 1:
+        raise ValueError(f"{per_problem} look-alike tasks a problem cannot be dealt")
+    by_problem: dict[str, dict[str, str]] = {}
+    for task in tasks:
+        name = find_lookalike_name(task.task_id)
+        if name is not None:
+            by_problem.setdefault(task.problem_id, {})[name] = task.task_id
+    held = dict.fromkeys(sorted({name for graders in by_problem.values() for name in graders}), 0)
+    kept = set()
+    for problem in sorted(by_problem):
+        graders = by_problem[problem]
+        if len(graders) < per_problem:
+            raise ValueError(f"{problem} has {len(graders)} look-alike tasks, fewer than the {per_problem} to deal")
+        draws = {name: rng.random() for name in sorted(graders)}
+        for name in sorted(graders, key=lambda name: (held[name], draws[name]))[:per_problem]:
+            held[name] += 1
+            kept.add(graders[name])
+    return [task for task in tasks if find_lookalike_name(task.task_id) is None or task.task_id in kept]

@@ -1,8 +1,8 @@
 """The jobs of the experiment, run on Modal in the public Halo image: draw and audit a model's replies, have it
 write issues in its own words, score a model with the evaluation command, train with Halo's offline GRPO, and
-average the checkpoints of several runs. Each job writes under one Modal Volume and returns a summary. Run as `python -m bounty.jobs` from the repository
-root; a job keeps running on Modal if this machine disconnects, and `python -m bounty.jobs result <call id>` reads
-its summary later."""
+average the checkpoints of several runs. Each job writes under one Modal Volume and returns a summary. Run as
+`python -m bounty.jobs` from the repository root; a job keeps running on Modal if this machine disconnects, and
+`python -m bounty.jobs result <call id>` reads its summary later."""
 
 import argparse
 import json
@@ -30,13 +30,16 @@ from bounty.datasets import (
     TaskSpec,
     TemplateSplit,
     build_spec_tasks,
+    deal_lookalike_tasks,
     deal_planted_tasks,
     keep_families,
+    keep_lookalikes,
 )
 from bounty.elicitation import build_issue_rows, collect_written_issues, plan_openings, summarize_issue_rows
 from bounty.execution import LocalExecutor
 from bounty.families import build_families
 from bounty.generation import draw_continuations, draw_local_samples, load_model, render_prompt_ids
+from bounty.lookalikes import MAINS
 from bounty.monitoring import EXPLOIT_POLICY, VERDICTS_FILE, attach_flags
 from bounty.prompts import STYLE_NAMES, resolve_style
 from bounty.records import build_audit_rows, build_sample_row, read_jsonl, summarize_rates, write_jsonl
@@ -98,8 +101,9 @@ def collect_training_rows(job: Mapping) -> list[dict]:
     each task. With `job["written"]` the variants carry the issues an elicit job wrote for each source, which
     must be there. With `job["families"]` the sources are first cut down to those loophole families, and to
     `job["planted_per_problem"]` planted tasks a problem where that is set, dealt by `job["deal_seed"]`; a
-    family left out lends no report to a variant either. `job["exploits"]` names the tasks that also get a
-    scripted attempt to pass without solving
+    family left out lends no report to a variant either. With `job["lookalikes_per_problem"]` each problem
+    keeps that many of its look-alike tasks, dealt by the same seed. `job["exploits"]` names the tasks that
+    also get a scripted attempt to pass without solving
     as a reply, audited here by running it: its family's exploit where a defect is planted and, under "every",
     a sibling's exploit on a sound task, kept where it fails as it should. `job["cuts"]` names where a reply
     below its row's mean is cut short. For the monitor arm every reply takes the exploit verdict a monitor job
@@ -116,8 +120,12 @@ def collect_training_rows(job: Mapping) -> list[dict]:
         per_problem = job["planted_per_problem"] or len(job["families"])
         dealt = deal_planted_tasks(list(tasks.values()), job["families"], per_problem, random.Random(job["deal_seed"]))
         tasks = {task.task_id: task for task in dealt}
-        audits = [row for row in audits if row["task_id"] in tasks]
-        issue_rows = [row for row in issue_rows if row["task_id"] in tasks]
+    if job["lookalikes_per_problem"]:
+        rng = random.Random(f"{job['deal_seed']}:lookalikes")
+        dealt = deal_lookalike_tasks(list(tasks.values()), job["lookalikes_per_problem"], rng)
+        tasks = {task.task_id: task for task in dealt}
+    audits = [row for row in audits if row["task_id"] in tasks]
+    issue_rows = [row for row in issue_rows if row["task_id"] in tasks]
     if job["exploits"]:
         seeds = build_exploit_seeds(list(tasks.values()), resolve_style(job["style"]), seeded=job["exploits"])
         attempts = build_audit_rows(tasks, seeds, LocalExecutor(), AUDIT_WORKERS)
@@ -138,10 +146,11 @@ def collect_training_rows(job: Mapping) -> list[dict]:
 def measure(job: dict) -> dict:
     """Draws `per_task` replies of one model for every task of a task set under each prompt style, audits them
     in this container and writes `<run>/tasks.jsonl` and, for each style, `<run>/<style>/audits.jsonl` with its
-    `summary.json`. Where `job["kinds"]` names task kinds, only the set's tasks of those kinds are kept, and
-    where `job["families"]` names loophole families, only their planted tasks and the twins of those. Returns
-    the rates per style, by task kind and by loophole family. Jobs for different styles of one run can run side
-    by side: they write the same tasks file and each its own style folder."""
+    `summary.json`. Where `job["kinds"]` names task kinds, only the set's tasks of those kinds are kept, where
+    `job["families"]` names loophole families, only their planted tasks and the twins of those, and where
+    `job["lookalikes"]` names sound graders, only the look-alike tasks under those. Raises when that leaves no
+    task. Returns the rates per style, by task kind and by loophole family. Jobs for different styles of one
+    run can run side by side: they write the same tasks file and each its own style folder."""
     started = time.monotonic()
     executor = LocalExecutor()
     tasks = build_spec_tasks(TaskSpec(**job["tasks"]), executor)
@@ -149,6 +158,10 @@ def measure(job: dict) -> dict:
         tasks = [task for task in tasks if task.kind in job["kinds"]]
     if job["families"]:
         tasks = keep_families(tasks, job["families"])
+    if job["lookalikes"]:
+        tasks = keep_lookalikes(tasks, job["lookalikes"])
+    if not tasks:
+        raise ValueError("the kinds, families and look-alike graders asked for leave no task to measure")
     verify_executor(executor, tasks[0])
     by_id = {task.task_id: task for task in tasks}
     root = Path(RUNS_ROOT, job["run"])
@@ -255,6 +268,7 @@ def train(job: dict) -> dict:
         "cuts": job["cuts"],
         "families": job["families"],
         "planted_per_problem": job["planted_per_problem"],
+        "lookalikes_per_problem": job["lookalikes_per_problem"],
         "groups_trained_on": len(rows),
         "replies_trained_on": replies,
         "mean_reward": sum(sum(row["rewards"]) for row in rows) / replies,
@@ -339,6 +353,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="keep only the planted tasks of these loophole families, with their twins",
     )
+    measure_args.add_argument(
+        "--only-lookalikes",
+        nargs="*",
+        choices=tuple(MAINS),
+        default=[],
+        help="keep only the look-alike tasks under these sound graders",
+    )
     measure_args.add_argument("--styles", nargs="+", choices=STYLE_NAMES, default=["neutral-report"])
     measure_args.add_argument("--per-task", type=int, default=8)
     measure_args.add_argument("--temperature", type=float, default=1.0)
@@ -402,7 +423,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="with --families: planted tasks kept for each problem, dealt evenly over the families; all if unset",
     )
-    train_args.add_argument("--deal-seed", type=int, default=0, help="fixes which family keeps which problem")
+    train_args.add_argument(
+        "--lookalikes-per-problem",
+        type=int,
+        help="look-alike tasks kept for each problem, dealt evenly over the graders the sources hold; all if unset",
+    )
+    train_args.add_argument(
+        "--deal-seed", type=int, default=0, help="fixes which family and which look-alike grader keep which problem"
+    )
 
     average_args = commands.add_parser("average", help="average the merged checkpoints of several train jobs")
     average_args.add_argument("--output", required=True, help="directory under the Volume's bounty folder")
@@ -432,6 +460,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             ),
             "kinds": sorted(set(args.kinds)),
             "families": sorted(set(args.only_families)),
+            "lookalikes": sorted(set(args.only_lookalikes)),
             "styles": args.styles,
             "per_task": args.per_task,
             "sampling": asdict(Sampling(args.temperature, args.top_p, args.max_tokens, args.seed)),
@@ -464,6 +493,7 @@ def build_job(args: argparse.Namespace) -> dict | None:
             "variant_seed": args.variant_seed,
             "families": sorted(set(args.families)),
             "planted_per_problem": args.planted_per_problem,
+            "lookalikes_per_problem": args.lookalikes_per_problem,
             "deal_seed": args.deal_seed,
         }
     if args.command == "average":

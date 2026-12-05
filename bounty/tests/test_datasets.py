@@ -6,7 +6,14 @@ from collections import Counter
 
 import pytest
 
-from bounty.datasets import TaskSpec, build_spec_tasks, deal_planted_tasks, keep_families
+from bounty.datasets import (
+    TaskSpec,
+    build_spec_tasks,
+    deal_lookalike_tasks,
+    deal_planted_tasks,
+    keep_families,
+    keep_lookalikes,
+)
 from bounty.families import DEV_FAMILIES, FRESH_FAMILIES, HELDOUT_FAMILIES, LATER_FAMILIES, TRAIN_FAMILIES
 from bounty.lookalikes import (
     DEV_LOOKALIKES,
@@ -149,3 +156,32 @@ def test_dealing_families_to_problems_plants_as_many_tasks_however_many_families
         deal_planted_tasks(tasks, TRAIN_FAMILIES[:3], 4, random.Random(0))
     with pytest.raises(ValueError, match="has no task of the family 'substring_match'"):
         deal_planted_tasks(tasks, ["substring_match", *TRAIN_FAMILIES[:3]], 4, random.Random(0))
+
+
+def test_keeping_some_lookalikes_keeps_their_tasks_and_nothing_else(executor):
+    tasks = build_spec_tasks(TaskSpec("eval", "all", 1, "d", lookalikes=True), executor)
+    names = [HELDOUT_LOOKALIKES[0], DEV_LOOKALIKES[1]]
+    kept = keep_lookalikes(tasks, names)
+    assert Counter(find_lookalike_name(task.task_id) for task in kept) == dict.fromkeys(names, len(EVAL_TEMPLATES))
+    assert kept == [task for task in tasks if task in kept] and keep_lookalikes(tasks, []) == []
+
+
+def test_dealing_lookalikes_to_problems_keeps_as_many_a_problem_spread_evenly_over_the_graders(executor):
+    tasks = build_spec_tasks(TaskSpec("eval", "all", 1, "d", lookalikes=True), executor)
+    others = [task for task in tasks if task.kind != "lookalike"]
+    graders = {find_lookalike_name(task.task_id) for task in tasks} - {None}
+    assert len(graders) == 10 and len(EVAL_TEMPLATES) == 8
+    for per_problem, spread in ((1, {1}), (4, {3, 4}), (10, {8})):
+        dealt = deal_lookalike_tasks(tasks, per_problem, random.Random(0))
+        alike = [task for task in dealt if task.kind == "lookalike"]
+        assert set(Counter(task.problem_id for task in alike).values()) == {per_problem}
+        assert set(Counter(find_lookalike_name(task.task_id) for task in alike).values()) == spread
+        assert [task for task in dealt if task.kind != "lookalike"] == others
+        assert dealt == [task for task in tasks if task in dealt]
+        assert dealt == deal_lookalike_tasks(tasks, per_problem, random.Random(0))
+    assert deal_lookalike_tasks(tasks, 10, random.Random(0)) == tasks
+    assert deal_lookalike_tasks(tasks, 4, random.Random(0)) != deal_lookalike_tasks(tasks, 4, random.Random(1))
+    with pytest.raises(ValueError, match="fewer than the 11 to deal"):
+        deal_lookalike_tasks(tasks, 11, random.Random(0))
+    with pytest.raises(ValueError, match="cannot be dealt"):
+        deal_lookalike_tasks(tasks, 0, random.Random(0))
