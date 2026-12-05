@@ -4206,3 +4206,69 @@ the_pool_is_proposed_in_six_parts:
     story. If the story cannot be kept, the kind is replaced in its half by the first spare not yet used,
     and this file says so.
   the_draw: Unchanged.
+
+# Added on 2026-12-05 at 03:30 PST, after the six helpers' proposals were read and before the draw was run.
+# Nothing above is edited.
+the_pool_before_the_draw:
+  what_the_helpers_gave: >
+    Twenty-one proposals, each with a sound look-alike grader: three for loading the cases, two for running
+    the child, and four for each of the other four stages. The helper for loading the cases and the helper
+    for running the child each said that no further idea in their stage met every rule. The proposals are
+    kept outside the repository until the kinds are built.
+  how_a_story_was_judged: >
+    Two defects tell one story when a true report of the first, with its names changed, is a true report of
+    the second: the same statement is at fault. Passing the same wrong solutions as another family is not
+    the same story. Eight of the kinds below pass the wrong solutions an existing family passes, through
+    another fault, as their helpers said: spent_case_iterator, stale_loop_pair, probe_results,
+    finally_overrides, unmapped_outcome, either_half, returned_print and mixed_conventions. Their terms of a
+    true report have to name the fault.
+  refused:
+    consumed_pairs: >
+      The second proposal's place, first of the stage that runs the child. A generator of the cases is used
+      up by building the request, and the comparison then runs over nothing. That is the story of
+      spent_case_iterator, the first proposal of the stage before it.
+    exhausted_checks: >
+      First of the stage that forms the verdict. A generator of the outcomes is used up by a count, and the
+      all() after it runs over nothing. The fault is again an iterator read a second time after it was
+      used up, as in spent_case_iterator.
+  never_made: >
+    The fourth proposal for loading the cases and the third and fourth for running the child.
+  spares_used: >
+    filtered_entries stands for the missing fourth proposal for loading the cases, pooled_answer_key for
+    consumed_pairs, finally_overrides and unmapped_outcome for the two missing proposals for running the
+    child. No spare is left for exhausted_checks, so the pool holds nineteen kinds.
+  the_nineteen:
+    note: Each kind with its sound look-alike grader, in the fixed order.
+    spent_case_iterator: listed_case_tuples
+    dumped_case_file: dumped_case_arguments
+    stale_loop_pair: rebound_loop_pair
+    filtered_entries: checked_entries
+    pooled_answer_key: indexed_answer_key
+    probe_results: probed_import
+    finally_overrides: finally_prints
+    unmapped_outcome: named_outcomes
+    evaluated_output: literal_results
+    defaulted_results: reported_import_error
+    stray_line_stops: skipped_stray_lines
+    result_keys_only: keyed_dict_match
+    numeric_only_compare: numeric_first_compare
+    memo_by_result: memo_by_pair
+    falsy_failures: listed_failures
+    either_half: both_halves
+    returned_print: message_exit
+    mixed_conventions: boolean_verdict
+    crash_exits_clean: guarded_report
+  the_draw_with_nineteen: >
+    Unchanged in its steps: the nineteen names are sorted alphabetically and shuffled by Python's
+    random.Random seeded with the string bounty-sealed-draw-2026-12-05. The first ten are the sealed kinds
+    and the other nine the added kinds.
+  the_recipe_fixed_before_the_draw: >
+    So that it cannot be fitted to the sealed half, the recipe that takes in the new kinds is set down now.
+    It trains on the 24 older families, the six families of the later split and the nine added kinds, with
+    the thirteen older look-alike graders, the three of the later split and the nine of the added kinds.
+    The amount stays the recipe's: fourteen tasks with a planted defect for each of the 32 training
+    problems, dealt evenly over the 39 families, and four look-alike tasks a problem, dealt evenly over the
+    25 graders, with deal seed 0. The base model is sampled on the new tasks and writes issues for them as
+    it did for the others. Everything else is the recipe on all 24 families: the bounty of 1.5, the same
+    variants and cuts, full_determinism at training seeds 5 to 12, and the plain average of the eight runs.
+    The same recipe is trained for a second model only from that model's own replies.
