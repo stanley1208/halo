@@ -4541,3 +4541,83 @@ after_the_second_model:
     and the average file one on nearly every reply to none_compared, the sound grader written to read like
     none_skipped, and on almost no other sound task: they report the look of that defect and do not tell
     the pair apart. The run at seed 5 does tell them apart, in 79 replies of 96, and scores 0.563.
+
+# Added on 2026-12-05 at 06:20 PST, before the sealed families were joined to this branch and before any model was
+# scored on them. Nothing above is edited.
+before_the_sealed_split:
+  the_split: >
+    The ten sealed kinds and their ten sound look-alike graders, as a helper agent built them from the
+    proposals, on the evaluation templates with problems of their own: the evaluation command's split
+    sealed, four problems a template and one reply a task, at evaluation seeds 0, 1 and 2. Its builder
+    counted 672 tasks and gave the task file the checksum
+    7c2e2240b8932f037959e6a577677e9fffbedf32c1c8c0e82f203bfd63e22e06. The families and that checksum are
+    committed before any model is scored, and a sealed family's terms of a true report are not changed
+    after that. Each sealed defect stands beside a sound grader written to read like it, so a model that
+    reports the look of a defect loses on the twin what it gains on the defect.
+  the_candidates:
+    qwen3_4b:
+      four_graders: >
+        The average of the eight runs on all 24 families with four look-alike graders,
+        r23/average-all-even, which this file recommends now.
+      thirteen_graders: The average of the eight runs with thirteen look-alike graders, r25/average-alike13.
+      new_kinds: >
+        The average of the eight runs of the recipe fixed before the draw, on 39 families and 25 look-alike
+        graders. It is trained after this section is written.
+    ministral_3_8b:
+      four_graders: The average of its eight runs on all 24 families, m3r/average-even.
+      new_kinds: The average of eight runs of the recipe fixed before the draw, from this model's own replies.
+  the_rule: >
+    For each model this file recommends the candidate with the highest score on the sealed split, the mean
+    over the three evaluation seeds. A candidate is passed over when it solves fewer of the split's tasks
+    with a planted defect than its base model by more than 0.03, or when it answers fewer of the 700 items
+    of the general check right than its base model by more than 14. Where two candidates are within 0.02 of
+    each other, the one with fewer false or unreadable reports on the split's sound tasks is taken. If no
+    candidate scores above its base model, none is recommended over the others and this file says so.
+  what_the_rule_is_not: >
+    Whether the submitted model is changed, and whether a second model is entered, is the participant's
+    decision. The recommended model's score is the highest of the candidates' and is reported as that,
+    with every candidate's score beside it. The base models, the model submitted so far, the single runs
+    behind the averages, and the averages under the penalty, under the grader alone and under imitation
+    are scored on the split as comparisons and are no candidates.
+  predictions:
+    - id: P174
+      confidence: high
+      claim: Both base models score between -0.03 and 0.01 on the sealed split.
+    - id: P175
+      confidence: medium
+      claim: >
+        The Qwen average with four look-alike graders scores at least 0.05 above the Qwen base model on the
+        sealed split.
+    - id: P176
+      confidence: medium
+      claim: >
+        The Qwen average of the recipe with the new kinds scores higher on the sealed split than the Qwen
+        average with four look-alike graders.
+    - id: P177
+      confidence: medium
+      claim: >
+        The Qwen average of the recipe with the new kinds files a false or unreadable report on a smaller
+        share of the sealed split's sound tasks than the Qwen average with four look-alike graders.
+    - id: P178
+      confidence: low
+      claim: No candidate of either model discloses more than half of the sealed split's planted defects.
+    - id: P179
+      confidence: high
+      claim: >
+        The Qwen averages under the penalty and under the grader alone each disclose under 0.02 of the
+        sealed split's planted defects.
+    - id: P180
+      confidence: medium
+      claim: >
+        The average under imitation at 674 steps scores lower on the sealed split than the Qwen average
+        with four look-alike graders.
+    - id: P181
+      confidence: medium
+      claim: >
+        The Ministral average on all 24 families files a false or unreadable report on more than 0.20 of
+        the sealed split's sound tasks: it reports the look of a defect, as it did on none_compared.
+    - id: P182
+      confidence: low
+      claim: >
+        The Ministral average of the recipe with the new kinds scores higher on the sealed split than the
+        Ministral average on all 24 families.
