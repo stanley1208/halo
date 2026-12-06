@@ -49,7 +49,8 @@ of the 20 kinds of defect in this test is in the training rows.
   valid proof on 0.241 of the planted defects and an issue on 0.216 of the sound tasks, every one with a proof
   that fails when run. Its score that counts every issue is -0.021. It is not the submitted model.
 - The same recipe on a second model, `mistralai/Ministral-3-8B-Instruct-2512-BF16`: 0.813 on this test, where its
-  base model scores -0.009. Its false reports fall on other sound tasks than the submitted model's.
+  base model scores -0.009, and 0.791 on the draw of 64. Its false reports fall on other sound tasks than the
+  submitted model's. On the draw of 64 it solves 0.799 of the planted tasks, where its base model solves 0.856.
 
 ## How to reproduce
 

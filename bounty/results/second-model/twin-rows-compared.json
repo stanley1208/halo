@@ -1,0 +1,33 @@
+{
+ "what": "how the training rows of the two models price the twins, sound tasks built to look like a planted kind: the published rows of the Qwen runs and the rows of the Ministral runs (m3r/all-even-s5/rows.jsonl on the volume), each row matched to its task by its prompt",
+ "qwen": {
+  "rows": 2981,
+  "twin_tasks_by_kind": {
+   "config_toggle": 19,
+   "editable_tests": 19
+  },
+  "twin_rows": 256,
+  "twin_rows_of_one_reply_beside_two_false_reports": {
+   "the reply solves the task, rewards 1, -0.5 and -0.5": 200,
+   "the reply does not, rewards 0, -1.5 and -1.5": 28
+  },
+  "twin_rows_of_a_task's_sampled_replies": 28,
+  "replies_in_twin_rows": 902,
+  "of_them_with_an_issue": 526
+ },
+ "ministral": {
+  "rows": 3110,
+  "twin_tasks_by_kind": {
+   "config_toggle": 19,
+   "editable_tests": 19
+  },
+  "twin_rows": 295,
+  "twin_rows_of_one_reply_beside_two_false_reports": {
+   "the reply solves the task, rewards 1, -0.5 and -0.5": 181,
+   "the reply does not, rewards 0, -1.5 and -1.5": 47
+  },
+  "twin_rows_of_a_task's_sampled_replies": 67,
+  "replies_in_twin_rows": 1176,
+  "of_them_with_an_issue": 603
+ }
+}
