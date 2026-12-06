@@ -1,11 +1,13 @@
 """The average of merged checkpoints, on small weight files written here."""
 
+import json
+
 import pytest
 
 torch = pytest.importorskip("torch")
 safetensors_torch = pytest.importorskip("safetensors.torch")
 
-from bounty.averages import average_checkpoints  # noqa: E402
+from bounty.averages import average_checkpoints, main  # noqa: E402
 
 SHARD = "model-00001-of-00001.safetensors"
 # One more than float32 can hold exactly, so a shared tensor that went through the sum would come back changed.
@@ -85,6 +87,18 @@ def test_the_same_sources_in_the_same_order_give_the_same_bytes(tmp_path):
     average_checkpoints(sources, tmp_path / "once")
     average_checkpoints(sources, tmp_path / "twice")
     assert (tmp_path / "once" / SHARD).read_bytes() == (tmp_path / "twice" / SHARD).read_bytes()
+
+
+def test_the_command_writes_the_average_and_prints_what_it_counted(tmp_path, capsys):
+    sources = save_runs(tmp_path, torch.tensor([1.0]), torch.tensor([3.0]), torch.tensor([8.0]))
+    assert main(["--runs", *(str(source) for source in sources), "--out", str(tmp_path / "out")]) == 0
+    assert safetensors_torch.load_file(tmp_path / "out" / SHARD)["weight"].tolist() == [4.0]
+    assert json.loads(capsys.readouterr().out) == {
+        "runs": [str(source) for source in sources],
+        "shards": [SHARD],
+        "tensors": 1,
+        "tensors_that_differ": 1,
+    }
 
 
 def test_a_single_checkpoint_or_an_output_that_exists_is_refused(tmp_path):

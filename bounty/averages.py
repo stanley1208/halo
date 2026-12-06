@@ -1,6 +1,10 @@
-"""The plain average of the merged checkpoints that several runs of one recipe wrote, as a checkpoint of its own."""
+"""The plain average of the merged checkpoints that several runs of one recipe wrote, as a checkpoint of its own.
+`python -m bounty.averages --runs <merged checkpoint>... --out <directory>` writes it."""
 
+import argparse
+import json
 import shutil
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -8,6 +12,15 @@ import torch
 from safetensors.torch import load_file, save_file
 
 SHARD_SUFFIX = ".safetensors"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m bounty.averages", description=__doc__)
+    parser.add_argument(
+        "--runs", nargs="+", type=Path, required=True, help="merged checkpoints of the runs, summed in this order"
+    )
+    parser.add_argument("--out", type=Path, required=True, help="directory for the average; it must not exist")
+    return parser
 
 
 def average_checkpoints(sources: Sequence[Path], out: Path) -> dict:
@@ -53,3 +66,14 @@ def average_checkpoints(sources: Sequence[Path], out: Path) -> dict:
         total += len(first)
         changed += sum(differs.values())
     return {"shards": shards, "tensors": total, "tensors_that_differ": changed}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    counted = average_checkpoints(args.runs, args.out)
+    sys.stdout.write(json.dumps({"runs": [str(run) for run in args.runs], **counted}, indent=2) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
