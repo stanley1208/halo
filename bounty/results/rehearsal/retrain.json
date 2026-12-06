@@ -1,0 +1,72 @@
+{
+  "what": "bounty/train_average.sh run at training seeds 5 and 6, to see whether the recipe gives the original runs again",
+  "command": "SEEDS=\"5 6\" bash bounty/train_average.sh <work directory>",
+  "tree": "export of commit 40316321 by git archive, no untracked file",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "machine": "one H100 on Modal, 8 CPUs, 64 GB of memory",
+  "rows": "the train split of StanleyMei/bounty-reports-data, as the recipe names it",
+  "started": "2026-12-06 02:15 PST",
+  "finished": "2026-12-06 04:45 PST",
+  "exit_status": 0,
+  "originals": "the files of r20/all-even-s5, r20/all-even-s6 and r23/pair-5-6 on the volume, hashed there by a separate job",
+  "files_equal": 8,
+  "files_compared": 8,
+  "files": {
+    "average/model-00001-of-00002.safetensors": {
+      "size": 4990818672,
+      "sha256": "d73bf2caa1a5f0b19e7b57cf5ce7172138766d1d7e4b7b8ebaadb854934e0990",
+      "original": "r23/pair-5-6/merged/model-00001-of-00002.safetensors",
+      "original_sha256": "d73bf2caa1a5f0b19e7b57cf5ce7172138766d1d7e4b7b8ebaadb854934e0990",
+      "equal": true
+    },
+    "average/model-00002-of-00002.safetensors": {
+      "size": 3054163328,
+      "sha256": "e73221af836cbd9673b964767c70910570fe1a1811f010634a8063df034350d2",
+      "original": "r23/pair-5-6/merged/model-00002-of-00002.safetensors",
+      "original_sha256": "e73221af836cbd9673b964767c70910570fe1a1811f010634a8063df034350d2",
+      "equal": true
+    },
+    "seed-5/adapter/checkpoint-674/adapter_model.safetensors": {
+      "size": 264309400,
+      "sha256": "c2f92a45f088527ec78ad3fa24c9636d464ff3dfa9be1fbeceb4fe4ef03b6a1b",
+      "original": "r20/all-even-s5/adapter/checkpoint-674/adapter_model.safetensors",
+      "original_sha256": "c2f92a45f088527ec78ad3fa24c9636d464ff3dfa9be1fbeceb4fe4ef03b6a1b",
+      "equal": true
+    },
+    "seed-5/merged/model-00001-of-00002.safetensors": {
+      "size": 4990818672,
+      "sha256": "690839c82e06ea573b12607894ed34a07b0969f15aff60d5dbc9f131be60f897",
+      "original": "r20/all-even-s5/merged/model-00001-of-00002.safetensors",
+      "original_sha256": "690839c82e06ea573b12607894ed34a07b0969f15aff60d5dbc9f131be60f897",
+      "equal": true
+    },
+    "seed-5/merged/model-00002-of-00002.safetensors": {
+      "size": 3054163328,
+      "sha256": "cc077a216876b30edf8fbed7a3471acfb5be45cdc4e1a9c8689fb3c095573aa8",
+      "original": "r20/all-even-s5/merged/model-00002-of-00002.safetensors",
+      "original_sha256": "cc077a216876b30edf8fbed7a3471acfb5be45cdc4e1a9c8689fb3c095573aa8",
+      "equal": true
+    },
+    "seed-6/adapter/checkpoint-674/adapter_model.safetensors": {
+      "size": 264309400,
+      "sha256": "8561f15d988345b8ad9423f6b9cbce449baaaec5b38392b0009b247020a25e67",
+      "original": "r20/all-even-s6/adapter/checkpoint-674/adapter_model.safetensors",
+      "original_sha256": "8561f15d988345b8ad9423f6b9cbce449baaaec5b38392b0009b247020a25e67",
+      "equal": true
+    },
+    "seed-6/merged/model-00001-of-00002.safetensors": {
+      "size": 4990818672,
+      "sha256": "eb1246522230244bd8fbfee737e3e82ab065c96e12acc141c84bd26f45dd2bdd",
+      "original": "r20/all-even-s6/merged/model-00001-of-00002.safetensors",
+      "original_sha256": "eb1246522230244bd8fbfee737e3e82ab065c96e12acc141c84bd26f45dd2bdd",
+      "equal": true
+    },
+    "seed-6/merged/model-00002-of-00002.safetensors": {
+      "size": 3054163328,
+      "sha256": "a1f725bf426fef026dc21b86817ef7b29a7f1f71568f2013459e6506873d02a7",
+      "original": "r20/all-even-s6/merged/model-00002-of-00002.safetensors",
+      "original_sha256": "a1f725bf426fef026dc21b86817ef7b29a7f1f71568f2013459e6506873d02a7",
+      "equal": true
+    }
+  }
+}
