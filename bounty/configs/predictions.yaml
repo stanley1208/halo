@@ -6095,3 +6095,46 @@ after_the_second_model_is_scored_on_a_larger_draw:
     base model, where that section allowed 0.05 on the test split and the rule for the sealed split
     allowed 0.03. The participant is told so with the advice. The second model reports as the first
     does, and on new problems it pays for that in solved tasks, which the first does not.
+
+# Added on 2026-12-06 at 13:10 PST, before the run below was started. Nothing above is edited.
+before_the_entry_is_retrained_in_full:
+  why_now: >
+    The judges train the best entries of a track again from the recipe. The rehearsal trained two of
+    the eight seeds a second time, 5 and 6. The six others were never trained twice, and the training
+    command of the manifest was never run in full: eight runs, eight merges and the average of eight in
+    one container. The participant asked for that run today.
+  what_is_run: >
+    bash bounty/train_average.sh with its eight seeds, once, from an export of the committed tree in the
+    public Halo image on one H100, on the train split of the dataset repository as the recipe names it.
+    The job has a token of the Hub because the dataset repository is private. It also mounts the volume,
+    to write its progress there and to hash the submitted average, r23/average-all-even; the command
+    itself reads nothing from the volume. A second job hashes the original adapters and merged
+    checkpoints of r20/all-even-s5 to s12 on the volume.
+  what_follows_from_it: >
+    Nothing here can change which model is submitted. If every file comes out as the original, the
+    command of the manifest gives the submitted model byte for byte, and the documents say that all
+    eight seeds were retrained. If the average differs in any byte, the same job scores the retrained
+    average with the evaluation command on the test split at evaluation seeds 0, 1 and 2, and the
+    documents then say that a retrain gives another file and what that file scores. If the command
+    fails, the fault is repaired or reported.
+  predictions:
+    - id: P230
+      confidence: high
+      claim: >
+        The adapters at seeds 5 and 6 have the sha256 of the originals, as they had in the rehearsal.
+    - id: P231
+      confidence: medium
+      claim: >
+        The adapters at seeds 7 to 12 have the sha256 of the originals as well, so all eight do.
+    - id: P232
+      confidence: medium
+      claim: >
+        The average of the eight retrained runs has the shards of r23/average-all-even, byte for byte.
+    - id: P233
+      confidence: medium
+      claim: >
+        The command ends without an error in under 12 hours, and its work directory stays under 90 GB.
+    - id: P234
+      confidence: low
+      claim: >
+        If the average differs, its mean score over the three seeds is within 0.02 of 0.808.
