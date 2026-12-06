@@ -5294,3 +5294,26 @@ the_second_pool_joined:
     no family of the added half changed, so the runs are not repeated. The eight runs of the recipe with
     more pairs each trained on 4,216 rows for 956 steps, and the rows of the first are the rows built on
     this machine.
+
+# Added on 2026-12-05 at 16:32 PST, after the first runs of the recipe with proofs were read on the second sealed
+# split and after the scoring named here was started, before any of it was read. Nothing above is edited.
+before_the_proof_models_on_kinds_they_train_on:
+  read_so_far: >
+    The first three runs of the recipe with proofs raise no issue in any of their 6,048 replies on the
+    second sealed split, on planted tasks or on sound ones, and score between -0.003 and 0.000. A model
+    that reports nothing on kinds it never saw may have learned to report only what it can prove, or may
+    have learned to report nothing at all. The second sealed split cannot tell these apart.
+  what_is_measured: >
+    The average of the recipe with proofs, r33/average-proof, under the proof judge with up to 1,024 new
+    tokens, at evaluation seeds 0, 1 and 2, on two splits whose kinds it trains on and whose problems it
+    has not seen: the later split and the first sealed split.
+  predictions:
+    - id: P202
+      confidence: low
+      claim: >
+        On the later split the average of the recipe with proofs raises an issue with a valid proof on
+        more than half of the replies to tasks with a planted defect.
+    - id: P203
+      confidence: medium
+      claim: >
+        On both splits it files a false or unreadable report on under 0.05 of the sound tasks.
