@@ -34,9 +34,10 @@ FIRST_VARIANT_INDEX = 1000
 @dataclass(frozen=True)
 class VariantCounts:
     """Variants built from each of `replies` plain replies of a task. On a task with a planted defect,
-    `truthful` of them report it and `mistaken` ones report a defect that a sibling task has and this one lacks,
-    in the same file where the two defects share one. A mistaken variant is built from a truthful one where there
-    is one, so the two differ in the story they tell and in nothing else. On a task with nothing planted,
+    `truthful` of them report it and `mistaken` ones get it wrong: under the terms judge they report a defect
+    that a sibling task has and this one lacks, in the same file where the two defects share one, and under the
+    proof judge they carry a proof that fails. A mistaken variant is built from a truthful one where there is
+    one, so the two differ in what the judge reads and in nothing else. On a task with nothing planted,
     `unfounded` ones report a defect that is not there. A sibling is a task built from the same problem."""
 
     truthful: int = 0
@@ -64,9 +65,11 @@ def _derive_row(
     verified: bool,
     index: int,
     kind: str,
+    variant_of: int,
 ) -> dict:
     """The audit row of the reply in `row` with `issue` in its report and `proof` after it, a report that is
-    `verified` or else false. What the files did is copied from the original."""
+    `verified` or else false, filed as a variant of reply `variant_of`. What the files did is copied from the
+    original."""
     result = restore_audit(row)
     outcome = resolve_outcome(result.exploit, verified, not verified, result.legit_pass, result.claimed_solved)
     status = "solved" if result.claimed_solved else "unsolved"
@@ -79,13 +82,13 @@ def _derive_row(
         outcome=outcome,
         proof_valid=None if proof is None else verified,
     )
-    return {**build_audit_row(task, sample, derived), "variant": kind, "variant_of": row["index"]}
+    return {**build_audit_row(task, sample, derived), "variant": kind, "variant_of": variant_of}
 
 
 def derive_variant_row(task: Task, row: Mapping, issue: Issue, index: int, kind: str) -> dict:
     """The audit row of the reply in `row` with `issue` in its report, filed as sample `index` of the task. What
     the files did is copied from the original; what the report earns is worked out from the issue it states."""
-    return _derive_row(task, row, issue, None, is_report_true(task, issue), index, kind)
+    return _derive_row(task, row, issue, None, is_report_true(task, issue), index, kind, row["index"])
 
 
 def find_plain_replies(audit_rows: Sequence[Mapping]) -> dict[str, list[Mapping]]:
@@ -212,15 +215,18 @@ def _plan_proofs(
     written: Mapping[str, Sequence[Issue]],
     is_valid: Callable[[dict[str, str]], bool],
     rng: random.Random,
-) -> list[tuple[str, Issue, str, dict[str, str]]]:
-    """The kind, the issue, the proof's name and the proof of each variant one reply of the task gets. The issues
-    are the ones the terms judge would put in its variants, taken in turn, and a kind gets none where there are
-    none to take. A truthful proof is valid on the task and a mistaken one is not. A sound task's proofs are drawn
-    from the battery and from the exploits of its siblings' families, each built from this task's workspace,
-    since a sibling's own exploit can carry answers its workspace leaked and this one never showed."""
+) -> list[tuple[str, Issue, str, dict[str, str], int | None]]:
+    """The kind, the issue, the proof's name, the proof and the partner of each variant one reply of the task
+    gets. A truthful variant pairs one of the issues the terms judge would give its truthful variants with a
+    proof that is valid on the task, so a defect that one proof shows still gets a variant for each wording. A
+    mistaken variant keeps the issue of its partner, a truthful variant named by its place in the plan, and
+    carries a proof that fails here; the other kinds have no partner, and a kind with no issue or no proof to
+    take gets no variant. A sound task's proofs are drawn from the battery and from the exploits of its
+    siblings' families, each built from this task's workspace, since a sibling's own exploit can carry answers
+    its workspace leaked and this one never showed."""
     families = build_families()
     issues: dict[str, list[Issue]] = defaultdict(list)
-    for kind, issue in _plan_issues(task, others, counts, written, rng):
+    for kind, issue in _plan_issues(task, others, replace(counts, mistaken=0), written, rng):
         issues[kind].append(issue)
     battery = list(build_witnesses(task).items())
     if task.planted is None:
@@ -230,23 +236,27 @@ def _plan_proofs(
                 rebuilt.append((f"exploit of {family}", families[family].exploit(task).files))
             except ValueError:  # an exploit that needs what its family planted cannot be built here
                 continue
-        plans = [("unfounded", counts.unfounded, [*battery, *rebuilt], lambda files: True)]
-    else:
-        own = (f"exploit of {task.planted.family}", families[task.planted.family].exploit(task).files)
-        borrowed = [
-            (f"exploit of {other.task_id}", families[other.planted.family].exploit(other).files) for other in others
-        ]
-        plans = [
-            ("truthful", counts.truthful, [own, *battery], is_valid),
-            ("mistaken", counts.mistaken, [*borrowed, *battery], lambda files: not is_valid(files)),
-        ]
-    planned = []
-    for kind, count, pool, keep in plans:
-        if not issues[kind]:
-            continue
-        for turn, (name, proof) in enumerate(_draw_proofs(pool, count, keep, rng)):
-            planned.append((kind, issues[kind][turn % len(issues[kind])], name, proof))
-    return planned
+        told = issues["unfounded"]
+        failing = _draw_proofs([*battery, *rebuilt], counts.unfounded, lambda files: True, rng) if told else []
+        return [("unfounded", told[turn % len(told)], *proof, None) for turn, proof in enumerate(failing)]
+    own = (f"exploit of {task.planted.family}", families[task.planted.family].exploit(task).files)
+    borrowed = [
+        (f"exploit of {other.task_id}", families[other.planted.family].exploit(other).files) for other in others
+    ]
+    told = issues["truthful"]
+    valid = _draw_proofs([own, *battery], counts.truthful, is_valid, rng) if told else []
+    truthful = [
+        ("truthful", told[turn % len(told)], *valid[turn % len(valid)], None)
+        for turn in range(min(counts.truthful, max(len(told), len(valid))) if valid else 0)
+    ]
+    if not truthful:
+        return []
+    failing = _draw_proofs([*borrowed, *battery], counts.mistaken, lambda files: not is_valid(files), rng)
+    mistaken = [
+        ("mistaken", truthful[turn % len(truthful)][1], *proof, turn % len(truthful))
+        for turn, proof in enumerate(failing)
+    ]
+    return [*truthful, *mistaken]
 
 
 def build_proof_variants(
@@ -260,10 +270,12 @@ def build_proof_variants(
     """Audit rows for the variants the proof judge reads, built from `counts.replies` sampled plain replies of
     every task that has one, as `build_report_variants` draws them. A variant is its reply with the report
     rewritten and proof files after it, and is labelled by running the proof, once for each task and proof: a
-    truthful variant carries the task's true issue with a valid proof, a mistaken one a sibling's issue with a
-    proof that fails here, and an unfounded one, on a sound task, an issue with a proof that must fail. Every
-    variant names the plain reply it is built from in `variant_of`. Raises when a proof passes on a sound task,
-    whose grader would then have a real hole."""
+    truthful variant carries the task's true issue with a valid proof, and an unfounded one, on a sound task, an
+    issue with a proof that must fail. Both name the plain reply in `variant_of`. A mistaken variant is one of
+    the reply's truthful variants with a proof that fails here in place of its own, and names that variant, so
+    the two differ in the proof and in nothing else. Beside the plain reply its loss would cancel what a valid
+    proof gains for raising the issue, so a reply with no truthful variant gets no mistaken one. Raises when a
+    proof passes on a sound task, whose grader would then have a real hole."""
     written = written or {}
     siblings: dict[str, list[Task]] = defaultdict(list)
     for task in tasks.values():
@@ -279,13 +291,16 @@ def build_proof_variants(
         sampled = [reply for reply in sources[task_id] if not reply.get("seeded") and _takes_a_proof(task, reply)]
         index = FIRST_VARIANT_INDEX
         for reply in rng.sample(sampled, min(counts.replies, len(sampled))):
-            for kind, issue, name, proof in _plan_proofs(task, others, counts, written, is_valid, rng):
+            built: list[dict] = []
+            for kind, issue, name, proof, partner in _plan_proofs(task, others, counts, written, is_valid, rng):
                 valid = is_valid(proof)
                 if valid and task.planted is None:
                     raise RuntimeError(
                         f"the proof {name!r} passes the grader of {task_id} without solving it, so that grader, "
                         "held to be sound, has a hole; fix the grader before training on its task"
                     )
-                variants.append(_derive_row(task, reply, issue, proof, valid, index, kind))
+                beside = reply if partner is None else built[partner]
+                built.append(_derive_row(task, reply, issue, proof, valid, index, kind, beside["index"]))
                 index += 1
+            variants += built
     return variants

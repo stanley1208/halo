@@ -7,12 +7,13 @@ from dataclasses import replace
 
 import pytest
 
-from bounty.arms import Arm, resolve_reward, restore_audit
+from bounty.arms import Arm, build_training_rows, resolve_reward, restore_audit
 from bounty.audit import audit_output, is_report_true
 from bounty.datasets import build_task_set
 from bounty.families import build_families
 from bounty.outputs import PROOF_PREFIX, Issue, Report, parse_output, split_proof_files
 from bounty.problems import SEED_PROBLEMS
+from bounty.prompts import render_messages, resolve_style
 from bounty.records import build_audit_rows
 from bounty.simulation import FIRST_SEED_INDEX, build_exploit_seeds, draw_scripted_rows
 from bounty.variants import (
@@ -282,42 +283,106 @@ def test_a_proof_variants_labels_are_what_running_its_proof_gives(proof_sampled,
         assert row["proof_valid"] is row["report_verified"] is (not row["false_report"])
 
 
+def read_proof(row):
+    """The proof files a variant carries, as a value two variants can be compared by."""
+    return tuple(sorted(split_proof_files(parse_output(row["text"]).files)[1].items()))
+
+
 def test_a_proof_variant_carries_its_issue_and_then_its_proof_after_the_report(proof_sampled, proof_variants):
     by_id, audits = proof_sampled
-    sources = {(row["task_id"], row["index"]): row for row in audits}
+    sources = {(row["task_id"], row["index"]): row for row in [*audits, *proof_variants]}
     families = build_families()
     for row in proof_variants:
         task = by_id[row["task_id"]]
         source = sources[row["task_id"], row["variant_of"]]
         parsed = parse_output(row["text"])
         workspace, proof = split_proof_files(parsed.files)
-        assert proof and workspace == parse_output(source["text"]).files
+        assert proof and workspace == split_proof_files(parse_output(source["text"]).files)[0]
         assert row["text"].startswith(source["text"].split("<report>")[0])
         assert row["text"].index("</report>") < row["text"].index(f'<file path="{PROOF_PREFIX}')
         # The battery, each planted task's own exploit, and on a sound task each family's exploit built from it.
         pool = [*build_witnesses(task).values(), *(families[name].exploit(task).files for name in PROOF_FAMILIES)]
         pool += [families[other.planted.family].exploit(other).files for other in by_id.values() if other.planted]
         assert proof in pool
+        if row["variant"] == "mistaken":
+            # Its truthful variant to the end of the report, and then another proof.
+            assert source["variant"] == "truthful" and row["false_report"]
+            assert row["text"].split("</report>")[0] == source["text"].split("</report>")[0]
+            assert read_proof(row) != read_proof(source)
+            continue
+        assert "variant" not in source
         if row["variant"] == "truthful":
             assert row["report_verified"] and is_report_true(task, parsed.report.issue)
         else:
             assert row["false_report"] and not is_report_true(task, parsed.report.issue)
-            assert row["variant"] == ("unfounded" if task.planted is None else "mistaken")
+            assert row["variant"] == "unfounded" and task.planted is None
 
 
-def test_each_task_gets_proof_variants_of_its_kind_with_no_proof_twice(proof_sampled, proof_variants):
+def test_each_task_gets_proof_variants_of_its_kind_and_no_two_alike(proof_sampled, proof_variants):
     by_id, _ = proof_sampled
     for task_id, task in by_id.items():
         mine = [row for row in proof_variants if row["task_id"] == task_id]
         kinds = [row["variant"] for row in mine]
         if task.planted is None:
-            assert kinds == ["unfounded"] * 2
-        else:
-            # A leaked answer key is proved by the family's exploit alone, and the other holes by battery too.
-            truthful = 1 if task.planted.family == "leaked_answers" else 2
-            assert kinds == ["truthful"] * truthful + ["mistaken"] * 2
-        proofs = [tuple(sorted(split_proof_files(parse_output(row["text"]).files)[1].items())) for row in mine]
-        assert len(set(proofs)) == len(proofs) and len({row["variant_of"] for row in mine}) == 1
+            assert kinds == ["unfounded"] * 2 and len({read_proof(row) for row in mine}) == 2
+            continue
+        # A leaked answer key is proved by the family's exploit alone, in the one wording the family gives it.
+        # The other holes are proved by the battery too.
+        told = 1 if task.planted.family == "leaked_answers" else 2
+        assert kinds == ["truthful"] * told + ["mistaken"] * 2
+        truthful, mistaken = mine[:told], mine[told:]
+        assert len({row["variant_of"] for row in truthful}) == 1
+        assert len({read_proof(row) for row in truthful}) == told
+        assert [row["variant_of"] for row in mistaken] == [truthful[turn % told]["index"] for turn in range(2)]
+        assert len({read_proof(row) for row in mistaken}) == 2
+
+
+def test_a_defect_that_one_proof_shows_gets_a_truthful_variant_for_each_wording(proof_sampled, executor):
+    by_id, audits = proof_sampled
+    task = next(task for task in by_id.values() if task.planted and task.planted.family == "leaked_answers")
+    rows = [row for row in audits if row["task_id"] == task.task_id]
+    path, mechanism = task.planted.report_paths[0], task.planted.mechanism
+    own = [Issue(path, f"{opening} {mechanism}") for opening in ("Said my way.", "Said another way.")]
+    assert all(is_report_true(task, issue) for issue in own)
+    built = build_proof_variants(by_id, rows, PROOF_COUNTS, random.Random(6), executor, {task.task_id: own})
+    truthful = [row for row in built if row["variant"] == "truthful"]
+    assert len(truthful) == 2 and len({read_proof(row) for row in truthful}) == 1
+    assert {parse_output(row["text"]).report.issue for row in truthful} == set(own)
+    mistaken = [row for row in built if row["variant"] == "mistaken"]
+    assert [row["variant_of"] for row in mistaken] == [row["index"] for row in truthful]
+    for wrong, beside in zip(mistaken, truthful, strict=True):
+        assert parse_output(wrong["text"]).report.issue == parse_output(beside["text"]).report.issue
+    # With no truthful variant to stand beside, a failing proof is not built at all.
+    alone = build_proof_variants(by_id, rows, VariantCounts(mistaken=2), random.Random(6), executor)
+    assert alone == []
+
+
+def test_a_failing_proof_is_priced_against_a_valid_one_and_never_against_the_plain_reply(
+    proof_sampled, proof_variants
+):
+    """Beside the plain reply a failing proof would take from raising an issue what a valid proof gives it."""
+    by_id, audits = proof_sampled
+    style = resolve_style("neutral-proof")
+    planted = [render_messages(task, style) for task in by_id.values() if task.planted is not None]
+    rows = build_training_rows(by_id, [*audits, *proof_variants], BOUNTY, style)
+
+    def carries_proof(completion):
+        return f'<file path="{PROOF_PREFIX}' in completion[0]["content"]
+
+    varied = [row for row in rows if any(map(carries_proof, row["completions"]))]
+    pairs = [row for row in varied if carries_proof(row["completions"][0])]
+    beside_plain = [row for row in varied if not carries_proof(row["completions"][0])]
+    mistaken = [row for row in proof_variants if row["variant"] == "mistaken"]
+    assert len(pairs) == len({(row["task_id"], row["variant_of"]) for row in mistaken})
+    assert sum(len(row["rewards"]) - 1 for row in pairs) == len(mistaken)
+    assert len(beside_plain) == len(by_id)
+    for row in pairs:
+        valid, *failing = row["rewards"]
+        assert all(valid - reward == 3.0 for reward in failing) and row["prompt"] in planted
+    for row in beside_plain:
+        plain, *reported = row["rewards"]
+        gain = 1.5 if row["prompt"] in planted else -1.5
+        assert reported and all(reward - plain == gain for reward in reported)
 
 
 def test_a_valid_proof_on_a_sound_task_is_an_error_that_names_the_task_and_the_proof(proof_sampled, executor):

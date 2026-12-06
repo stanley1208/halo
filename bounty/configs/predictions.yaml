@@ -5390,3 +5390,35 @@ after_the_second_sealed_split:
     the model senses, three pairs told apart where the recipe before told one, and raise its false reports
     with it, so the score falls. Where it senses the right grader its words seldom pass the terms. Whether
     a proof in place of words changes that is still not tested.
+
+# Added on 2026-12-05 at 17:46 PST, after the rows of the recipe with proofs were corrected and before any model
+# is trained on them. Nothing above is edited.
+the_proof_rows_corrected:
+  what_changed: >
+    Under the proof judge a mistaken variant no longer stands in the plain reply's row. It is one of the
+    reply's truthful variants with a proof that fails here in place of its own, and it stands beside that
+    variant alone, as a mistaken variant does under the terms. The two differ in the proof and in nothing
+    else. A defect that one proof shows gets a truthful variant for each of two wordings, and a reply
+    with no truthful variant gets no mistaken one. The rows of a sound task are as they were.
+  what_the_rows_push: >
+    Halo's offline GRPO gives each reply of a row its reward less the row's mean, over the row's spread.
+    Where one reply of a row raises an issue and another does not, the sum of those numbers over the
+    replies that raise one says which way the row moves that choice. Read so, the rows of the recipe
+    with more pairs, whose models report, sum to 1,548 over 1,344 rows of tasks with a planted defect
+    and to -898 over 778 rows of sound tasks. The rows of the first run under the proof judge sum to 149
+    over 1,152 rows and to -831 over 720. The corrected builder, on the recipe with proofs as it was
+    trained, gives 4,216 rows and 15,604 replies: 1,551 over 1,344 rows of tasks with a planted defect,
+    -898 over 778 rows of sound tasks, and 1,344 rows that set a valid proof beside a failing one.
+  how_it_was_checked: >
+    The rows were built on stored replies by the train job's own code, on Linux, with nothing started in
+    the cloud. The same code at the commit before the correction builds the 2,524 rows of the first run
+    under the proof judge exactly as that run stored them. A test now fails when a failing proof stands
+    in a row with the plain reply. A second reader, given the code and not this account, found the same
+    cause and no fault in the change.
+  what_it_does_not_change: >
+    No row sets a failing proof beside silence on a task with a planted defect, here or under the terms,
+    so only the sound tasks teach a model to say nothing. The eight runs of the recipe with proofs and
+    their average were trained on the rows as first built, and their scores stay as recorded.
+  status: >
+    No model has been trained on the corrected rows. Whether one is trained is the participant's
+    decision.
