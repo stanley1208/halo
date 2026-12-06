@@ -5265,3 +5265,32 @@ before_the_two_recipes_are_trained:
     audits with no failure. If the join's tests then change a family of the added half, the runs are
     repeated from the final code and this file says so. The task file of the second sealed split is
     committed with its checksum before any model is scored on it.
+
+# Added on 2026-12-05 at 16:07 PST, after the second pool was joined on this branch in commit 006afd76 and as the
+# first scoring calls on the second sealed split were being started. No score on it had been read. Nothing above
+# is edited.
+the_second_pool_joined:
+  the_commit: >
+    Commit 006afd76 holds the nineteen kinds of the second pool with their look-alike graders, the ten
+    sealed ones as the split sealed2 of the evaluation command. Its task file has 672 tasks and the
+    checksum e935db1c45108d2cfd5e25935d2971d4efc176c878e629a2e2cba1ee6e79399c, pinned in
+    bounty/tests/test_datasets.py. The same checksum came from that code on Linux with Python 3.12. No
+    model was scored on the split before the commit was pushed: the scoring calls are started by a script
+    that waits for it.
+  how_they_were_joined: >
+    A third helper agent merged the two builders' branches and named the groups by the draw. No family's
+    terms, mechanism or wordings changed: the test that an account of one family is a true report on no
+    other passed across all 68 families as the builders left them, and the family modules of the nineteen
+    are byte for byte the builders'. Every exploit was run against every grader of the pairs that involve
+    one of the nineteen, and each result is the one the tests expect. No wrong solution of the proof
+    battery passes one of the nineteen new look-alike graders. Eight test files pass on the joined code,
+    6,155 tests.
+  a_line_not_to_rely_on: >
+    Each builder reported the same closing line for its own test run, 4,647 tests in the same number of
+    seconds, which cannot be true of both. The joined code's own run is the one this file relies on.
+  the_runs_stand: >
+    The sixteen runs of the two recipes were started from the join's tree before its tests had finished.
+    The task files of the two sources sampled from that tree are the ones the committed code builds, and
+    no family of the added half changed, so the runs are not repeated. The eight runs of the recipe with
+    more pairs each trained on 4,216 rows for 956 steps, and the rows of the first are the rows built on
+    this machine.
