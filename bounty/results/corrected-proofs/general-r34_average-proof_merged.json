@@ -1,0 +1,27 @@
+{
+  "model": "r34/average-proof/merged",
+  "maths_gsm8k": [
+    266,
+    300
+  ],
+  "knowledge_mmlu": [
+    206,
+    300
+  ],
+  "instructions": [
+    50,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 7,
+    "lower": 8,
+    "json": 10,
+    "lines": 10,
+    "yesno": 5,
+    "ending": 10
+  },
+  "tool_calls": [
+    39,
+    40
+  ]
+}
