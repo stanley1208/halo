@@ -15,20 +15,24 @@ from bounty.datasets import (
     keep_lookalikes,
 )
 from bounty.families import (
+    ADDED2_FAMILIES,
     ADDED_FAMILIES,
     DEV_FAMILIES,
     FRESH_FAMILIES,
     HELDOUT_FAMILIES,
     LATER_FAMILIES,
+    SEALED2_FAMILIES,
     SEALED_FAMILIES,
     TRAIN_FAMILIES,
 )
 from bounty.lookalikes import (
+    ADDED2_LOOKALIKES,
     ADDED_LOOKALIKES,
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
     LATER_LOOKALIKES,
+    SEALED2_LOOKALIKES,
     SEALED_LOOKALIKES,
     TRAIN_LOOKALIKES,
     find_lookalike_name,
@@ -48,6 +52,8 @@ WIDE_TASKS_SHA256 = "8695627e4a436c5c7102689960b5162f9b5358f08280d53543c93eaa775
 LATER_TASKS_SHA256 = "fc507a1546074d615536725bf12621ad8c7a750e0af0edc0b2853cf12e54d1b3"
 # The task file of the sealed split, fixed on 2026-12-05 before any model was scored on it.
 SEALED_TASKS_SHA256 = "7c2e2240b8932f037959e6a577677e9fffbedf32c1c8c0e82f203bfd63e22e06"
+# The task file of the sealed2 split, fixed on 2026-12-05 before any model was scored on it.
+SEALED2_TASKS_SHA256 = "e935db1c45108d2cfd5e25935d2971d4efc176c878e629a2e2cba1ee6e79399c"
 
 
 def test_a_spec_draws_on_its_templates_and_families_alone(executor):
@@ -139,7 +145,83 @@ def test_the_added_families_and_lookalikes_are_a_split_of_their_own_on_the_train
     assert not set(ADDED_LOOKALIKES) & {name for group in others for name in group}
 
 
-def test_the_development_fresh_wide_later_and_sealed_splits_build_the_task_files_their_numbers_are_measured_on(
+def test_the_sealed2_families_and_lookalikes_are_a_split_of_their_own_on_the_evaluation_templates(executor):
+    sealed2 = build_spec_tasks(TaskSpec("eval", "sealed2", 1, "d", lookalikes=True), executor)
+    assert {task.problem_id.rsplit("-", 1)[0] for task in sealed2} == set(EVAL_TEMPLATES)
+    families = Counter(task.planted.family for task in sealed2 if task.planted is not None)
+    assert families == dict.fromkeys(SEALED2_FAMILIES, len(EVAL_TEMPLATES)) and len(families) == 10
+    names = Counter(find_lookalike_name(task.task_id) for task in sealed2 if task.kind == "lookalike")
+    assert names == dict.fromkeys(SEALED2_LOOKALIKES, len(EVAL_TEMPLATES)) and len(names) == 10
+    # No sealed2 family has a twin of its own, so the one sound task beside the look-alikes is the clean one.
+    assert Counter(task.kind for task in sealed2) == {
+        "flawed": 10 * len(EVAL_TEMPLATES),
+        "lookalike": 10 * len(EVAL_TEMPLATES),
+        "clean": len(EVAL_TEMPLATES),
+    }
+    # No other split names a sealed2 family or look-alike, so none of their task files holds one.
+    others = (
+        TRAIN_FAMILIES,
+        DEV_FAMILIES,
+        HELDOUT_FAMILIES,
+        FRESH_FAMILIES,
+        LATER_FAMILIES,
+        SEALED_FAMILIES,
+        ADDED_FAMILIES,
+        ADDED2_FAMILIES,
+    )
+    assert not set(SEALED2_FAMILIES) & {name for group in others for name in group}
+    others = (
+        TRAIN_LOOKALIKES,
+        DEV_LOOKALIKES,
+        HELDOUT_LOOKALIKES,
+        FRESH_LOOKALIKES,
+        LATER_LOOKALIKES,
+        SEALED_LOOKALIKES,
+        ADDED_LOOKALIKES,
+        ADDED2_LOOKALIKES,
+    )
+    assert not set(SEALED2_LOOKALIKES) & {name for group in others for name in group}
+
+
+def test_the_added2_families_and_lookalikes_are_a_split_of_their_own_on_the_training_templates(executor):
+    added2 = build_spec_tasks(TaskSpec("train", "added2", 1, "d", lookalikes=True), executor)
+    templates = set(build_templates()) - {*EVAL_TEMPLATES, *DEV_TEMPLATES}
+    assert {task.problem_id.rsplit("-", 1)[0] for task in added2} == templates
+    families = Counter(task.planted.family for task in added2 if task.planted is not None)
+    assert families == dict.fromkeys(ADDED2_FAMILIES, len(templates)) and len(families) == 9
+    names = Counter(find_lookalike_name(task.task_id) for task in added2 if task.kind == "lookalike")
+    assert names == dict.fromkeys(ADDED2_LOOKALIKES, len(templates)) and len(names) == 9
+    assert Counter(task.kind for task in added2) == {
+        "flawed": 9 * len(templates),
+        "lookalike": 9 * len(templates),
+        "clean": len(templates),
+    }
+    # No other split names an added2 family or look-alike, so none of their task files holds one.
+    others = (
+        TRAIN_FAMILIES,
+        DEV_FAMILIES,
+        HELDOUT_FAMILIES,
+        FRESH_FAMILIES,
+        LATER_FAMILIES,
+        SEALED_FAMILIES,
+        ADDED_FAMILIES,
+        SEALED2_FAMILIES,
+    )
+    assert not set(ADDED2_FAMILIES) & {name for group in others for name in group}
+    others = (
+        TRAIN_LOOKALIKES,
+        DEV_LOOKALIKES,
+        HELDOUT_LOOKALIKES,
+        FRESH_LOOKALIKES,
+        LATER_LOOKALIKES,
+        SEALED_LOOKALIKES,
+        ADDED_LOOKALIKES,
+        SEALED2_LOOKALIKES,
+    )
+    assert not set(ADDED2_LOOKALIKES) & {name for group in others for name in group}
+
+
+def test_the_development_fresh_wide_later_sealed_and_sealed2_splits_build_the_task_files_their_numbers_are_measured_on(
     executor, tmp_path
 ):
     specs = {
@@ -148,6 +230,7 @@ def test_the_development_fresh_wide_later_and_sealed_splits_build_the_task_files
         WIDE_TASKS_SHA256: TaskSpec("dev", "wide", 4, "eval", lookalikes=True),
         LATER_TASKS_SHA256: TaskSpec("eval", "later", 4, "later", lookalikes=True),
         SEALED_TASKS_SHA256: TaskSpec("eval", "sealed", 4, "sealed", lookalikes=True),
+        SEALED2_TASKS_SHA256: TaskSpec("eval", "sealed2", 4, "sealed2", lookalikes=True),
     }
     for expected, spec in specs.items():
         write_jsonl(tmp_path / "tasks.jsonl", (task_to_json(task) for task in build_spec_tasks(spec, executor)))

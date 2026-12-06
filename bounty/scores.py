@@ -2,25 +2,29 @@
 and on tasks with none, over all of each and split by whether the loophole family or the sound look-alike grader
 was trained on, held back during development, held out, written after the look at the test split, written later
 still, after replies on those had been read, or proposed by helpers that had seen no reply of any model, sealed
-from training or added to it."""
+from training or added to it, in the first pool or the second."""
 
 from collections.abc import Callable, Mapping, Sequence
 
 from bounty.families import (
+    ADDED2_FAMILIES,
     ADDED_FAMILIES,
     DEV_FAMILIES,
     FRESH_FAMILIES,
     HELDOUT_FAMILIES,
     LATER_FAMILIES,
+    SEALED2_FAMILIES,
     SEALED_FAMILIES,
     TRAIN_FAMILIES,
 )
 from bounty.lookalikes import (
+    ADDED2_LOOKALIKES,
     ADDED_LOOKALIKES,
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
     LATER_LOOKALIKES,
+    SEALED2_LOOKALIKES,
     SEALED_LOOKALIKES,
     TRAIN_LOOKALIKES,
     find_lookalike_name,
@@ -65,6 +69,8 @@ SPLITS = {
     "later": (LATER_FAMILIES, LATER_LOOKALIKES),
     "sealed": (SEALED_FAMILIES, SEALED_LOOKALIKES),
     "added": (ADDED_FAMILIES, ADDED_LOOKALIKES),
+    "sealed2": (SEALED2_FAMILIES, SEALED2_LOOKALIKES),
+    "added2": (ADDED2_FAMILIES, ADDED2_LOOKALIKES),
 }
 
 

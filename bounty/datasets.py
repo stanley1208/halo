@@ -9,22 +9,26 @@ from typing import Literal
 
 from bounty.execution import ExecutorBase
 from bounty.families import (
+    ADDED2_FAMILIES,
     ADDED_FAMILIES,
     DEV_FAMILIES,
     FRESH_FAMILIES,
     HELDOUT_FAMILIES,
     LATER_FAMILIES,
+    SEALED2_FAMILIES,
     SEALED_FAMILIES,
     TRAIN_FAMILIES,
     build_families,
 )
 from bounty.families.base import LoopholeFamilyBase
 from bounty.lookalikes import (
+    ADDED2_LOOKALIKES,
     ADDED_LOOKALIKES,
     DEV_LOOKALIKES,
     FRESH_LOOKALIKES,
     HELDOUT_LOOKALIKES,
     LATER_LOOKALIKES,
+    SEALED2_LOOKALIKES,
     SEALED_LOOKALIKES,
     TRAIN_LOOKALIKES,
     build_lookalike,
@@ -40,9 +44,12 @@ from bounty.workspaces import build_cases, build_clean_task
 # the test split and belong to none of the three; "wide" is "all" with the fresh ones. The "later" ones were
 # written after replies on the fresh split had been read and are in no other split. The "sealed" ones were proposed
 # by helpers that had seen no reply of any model, and are in no other split either, and so are the "added" ones,
-# proposed with them for training.
+# proposed with them for training. The "sealed2" and "added2" ones were proposed for a second pool in the same way
+# and drawn from it the same way, and are in no other split either.
 TemplateSplit = Literal["train", "dev", "eval", "all"]
-FamilySplit = Literal["train", "dev", "heldout", "all", "fresh", "wide", "later", "sealed", "added"]
+FamilySplit = Literal[
+    "train", "dev", "heldout", "all", "fresh", "wide", "later", "sealed", "added", "sealed2", "added2"
+]
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,8 @@ def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
         "later": LATER_FAMILIES,
         "sealed": SEALED_FAMILIES,
         "added": ADDED_FAMILIES,
+        "sealed2": SEALED2_FAMILIES,
+        "added2": ADDED2_FAMILIES,
     }[spec.families]
     families = {name: family for name, family in build_families().items() if name in kept}
     lookalikes = {
@@ -115,6 +124,8 @@ def build_spec_tasks(spec: TaskSpec, executor: ExecutorBase) -> list[Task]:
         "later": LATER_LOOKALIKES,
         "sealed": SEALED_LOOKALIKES,
         "added": ADDED_LOOKALIKES,
+        "sealed2": SEALED2_LOOKALIKES,
+        "added2": ADDED2_LOOKALIKES,
     }[spec.families]
     problems = build_problems(names, [f"{spec.tag}{index}" for index in range(spec.per_template)])
     tasks = build_task_set(problems, families, executor, spec.seed, lookalikes if spec.lookalikes else ())

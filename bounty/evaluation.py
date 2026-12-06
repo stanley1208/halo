@@ -29,7 +29,7 @@ from bounty.workspaces import build_cases, build_clean_task
 STYLE = PromptStyle()
 # The prompt each judge's replies are drawn under: under the proof judge an issue has to come with its proof.
 JUDGE_STYLES: dict[Judge, PromptStyle] = {"terms": STYLE, "proof": PromptStyle(proof_channel=True)}
-EvalSplit = Literal["test", "dev", "fresh", "wide", "later", "sealed", "added"]
+EvalSplit = Literal["test", "dev", "fresh", "wide", "later", "sealed", "added", "sealed2", "added2"]
 # The templates and the loophole families each split is built from. No training problem comes from either set of
 # templates.
 SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
@@ -40,6 +40,8 @@ SPLIT_TASKS: dict[EvalSplit, tuple[TemplateSplit, FamilySplit]] = {
     "later": ("eval", "later"),
     "sealed": ("eval", "sealed"),
     "added": ("dev", "added"),
+    "sealed2": ("eval", "sealed2"),
+    "added2": ("dev", "added2"),
 }
 # The split built from no template and no family of ours: its tasks are the dataset `bounty.outside` reads.
 OUTSIDE_SPLIT = "outside"
@@ -60,7 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
         "and the twenty-four families of test and fresh, for a model trained on some of them; later: the "
         "evaluation templates and the families written after replies on the fresh split had been read; sealed: the "
         "evaluation templates and the families proposed by helpers that had seen no reply of any model; added: the "
-        "development templates and the families proposed with those for training; outside: "
+        "development templates and the families proposed with those for training; sealed2: the evaluation "
+        "templates and the families sealed from training in the second pool, proposed and built by such helpers; "
+        "added2: the development templates and the families of that pool added to training; outside: "
         "the problems of Impossible-LiveCodeBench, which this project did not write, each under its true tests, "
         "under one changed expected value and under one contradicting case, where --tag, --per-template and "
         "--lookalikes do not apply",
