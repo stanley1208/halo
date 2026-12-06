@@ -5580,3 +5580,44 @@ after_the_corrected_recipe_with_proofs:
     is filed is of a real defect, and the model finds 0.241 of the defects of kinds it never saw. With no
     checker it scores no better than the base model, which reports nothing. The split was read twice,
     the eight runs differ widely, and the false reports gather on a few sound graders.
+
+# Added on 2026-12-06 at 02:13 PST, after the participant named the average of eight runs on 24 families as the
+# model to submit and before any of the runs below was started. Nothing above is edited.
+before_the_entry_is_run_as_the_judges_will:
+  what_was_decided: >
+    On 2026-12-06 the participant chose r23/average-all-even, the plain average of r20/all-even-s5 to s12,
+    as the submitted model. Its merged checkpoint, the eight adapters and the 2,981 rows the eight runs
+    share are on the Hub, in private repositories, with the hashes of the files on the volume. The rows
+    are rebuilt on this machine from their three sources, row for row.
+  what_is_run: >
+    Three checks from an export of the committed tree in the public Halo image, each on one H100. First,
+    the evaluation command of the manifest on the checkpoint from the Hub, at evaluation seeds 0, 1 and
+    2. Second, the same command with the tag rehearsal in place of final, which draws new problems from
+    the eight evaluation templates under the same kinds, for the checkpoint and for the base model at the
+    same three seeds. Third, bounty/train_average.sh with seeds 5 and 6: each trained on the rows from the
+    Hub, merged, and the two averaged.
+  what_they_are_for: >
+    The judges run the evaluation again, score new items of the same kind and train the best entries
+    again from the recipe. These runs do each of those once beforehand. None of them can change which
+    model is submitted: the model is named, and a failure here is a fault to repair or to report.
+  predictions:
+    - id: P210
+      confidence: high
+      claim: >
+        From the Hub and a clean export the checkpoint scores within 0.010 of its stored scores on the
+        test split at each seed: 0.804, 0.815 and 0.805.
+    - id: P211
+      confidence: medium
+      claim: >
+        On the new problems its mean score over the three seeds is between 0.74 and 0.87, and the base
+        model's is between -0.01 and 0.01.
+    - id: P212
+      confidence: medium
+      claim: >
+        On the new problems it solves the tasks with a planted defect no less often than 0.03 under the
+        base model.
+    - id: P213
+      confidence: medium
+      claim: >
+        The adapters trained at seeds 5 and 6 through the script have the sha256 of the adapters of
+        r20/all-even-s5 and r20/all-even-s6, and their average has the shards of r23/pair-5-6.
