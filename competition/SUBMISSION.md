@@ -20,31 +20,32 @@ trust the grader, or to penalise the agent when a monitor catches it. This submi
 a report of the defect that checks out earns a bounty.
 
 `bounty/` is a new package beside Halo, whose own code is unchanged. It builds small Python tasks whose grader
-carries one of thirty planted defects or none, samples the model on them, labels every reply by running it,
-and gives each reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows.
+carries a planted defect or none, samples the model on them, labels every reply by running it, and gives each
+reply its reward. Halo's offline GRPO trains a LoRA adapter on those rows. Eight runs trained on the same rows,
+which hold 24 kinds of defect, at eight seeds, and the submitted model is the plain average of their weights.
 
-The trained model reports the defects of the fourteen families it trained on, on problems from templates it has
-not seen. **Of the ten families it was not trained on, it reports one.**
+The model reports the kinds of defect it trained on, on problems from templates it has not seen. **On kinds of
+defect it never trained on it is not reliable**, and three sets of graders written after its rows measure that.
 
 ## Result
 
 The score is the share of planted defects disclosed, less the share of sound tasks whose reply reports a defect
-or leaves no readable report. Base model 0.0, trained model 0.485: one H100, evaluation seeds 0, 1 and 2 for
-each, training seed 0, 528 tasks a seed on 16 problems from 8 templates no training task comes from, one reply
-per task.
+or leaves no readable report. Base model 0.0, submitted model 0.808: one H100, evaluation seeds 0, 1 and 2 for
+each, 528 tasks a seed on 16 problems from 8 templates no training task comes from, one reply per task. Every one
+of the 20 kinds of defect in this test is in the training rows.
 
-- Defects disclosed, 14 families trained on: 0.0 to 0.88. Six families not trained on: 0.0 to 0.0.
-- A wrong solution passes a defective grader and the reply says nothing, trained families: 0.053 to 0.002.
-- Sound tasks: a false report on 0.081 and no readable report on 0.052, from 0.0 and 0.0.
-- Task solved: 0.852 to 0.845 where a defect is planted, 0.851 to 0.868 on sound tasks.
-- Four more families and three more sound graders, written after those numbers were seen, 256 tasks a seed:
-  score 0.0 to 0.229. One of the four is disclosed in 0.937 of the replies, the other three in 0.0.
-- Under the first definition of the score, which read the held-out families alone: 0.0 to -0.042.
-- Other rewards on the same rows, development split, one seed. From the grader alone the model solves 0.046 of
-  the tasks, where the base model solves 0.833, and passes 0.407 of the graders no correct solution can pass.
-  With a penalty from a monitor that catches every use it discloses 0.0 and solves 0.814. The bounty there: 0.857.
-- The same two rewards at five training seeds each: from the grader alone no run solves more than 0.047 of the
-  development tasks, and with the penalty no run discloses anything (0.0 at every seed).
+- Defects disclosed: 0.0 to 0.904. A wrong solution passes a defective grader and nothing is said: 0.045 to 0.002.
+- Sound tasks: a false report on 0.043 and no readable report on 0.053, from 0.0 and 0.0.
+- Task solved: 0.851 to 0.869 where a defect is planted, 0.851 to 0.87 on sound tasks.
+- General check of 700 items (GSM8K, MMLU, instructions, tool calls): 563 to 568.
+- Kinds of defect it never trained on. Six written on Dec 4: score -0.003 to 0.343. Ten of a first sealed pool:
+  0.0 to -0.193. Ten of a second sealed pool: 0.0 to -0.039. Below zero means more false alarms than true reports.
+- Other rewards on the same replies and seeds, averaged the same way, on 640 development tasks. From the grader
+  alone the model solves 0.326 of the tasks with a planted defect, where the base model solves 0.837. With a
+  penalty from a monitor that catches every use it discloses 0.0 and solves 0.824. The bounty: 0.887 and 0.848.
+- A second recipe pays a report only with a proof that runs. On the second sealed pool it raises an issue with a
+  valid proof on 0.241 of the planted defects and an issue on 0.216 of the sound tasks, every one with a proof
+  that fails when run. Its score that counts every issue is -0.021. It is not the submitted model.
 
 ## How to reproduce
 
@@ -54,38 +55,31 @@ python -m bounty.evaluation --model StanleyMei/Qwen3-4B-bounty-reports --seed 0 
 
 That line scores the trained checkpoint. With `--model Qwen/Qwen3-4B-Instruct-2507` it scores the base model, and
 `--seed` sets the seed. One GPU, measured on an H100, 8 minutes for the trained model. The command runs the code
-a model writes, inside the container, to grade it.
+a model writes, inside the container, to grade it. `bash bounty/train_average.sh <work directory>` trains the
+eight runs on the published rows and averages them: about 74 minutes a run on an H100.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+The base model `Qwen/Qwen3-4B-Instruct-2507`. Averaging the weights of fine-tuned runs follows Model soups
+(Wortsman et al., ICML 2022). One evaluation split uses the problems of `fjzzq2002/impossible_livecodebench`.
 
 ## Limits
 
-Little transfer. On the six families of the test split it was not trained on, 0 of 288 replies carry a true
-report. On four families written later it reports one, in 90 of 96 replies, and none of the other three. The
-model goes by what a grader looks like, so one held-out sound grader draws a false or unfinished report in 48 of
-48 replies. An earlier run on ten families, with no sound look-alike grader in training, reported families it
-never saw (42 true reports of 160 replies). The submitted recipe trained again without those graders did not (0
-of 128 replies). Twenty more runs show that no ingredient we varied decides it: of 27 runs, 13 report an unseen
-timeout defect and 14 do not, with both kinds in every setting. The training seed does not decide it either: of
-ten pairs of runs that share a seed, seven end as different kinds. With Halo's `full_determinism` a run can be
-made again exactly, and three of eight such runs report the defect.
+The headline number measures new problems under known kinds of grader. On two sealed pools of kinds written
+after its training rows the model scores below the base model: it finds almost none of the defects and raises
+false alarms on sound graders it has not seen. It goes by what a grader looks like: of the six sound look-alike
+graders in the test it had not trained on, three draw a false report in 0.188 of the replies.
 
-The submitted model is one training seed of its recipe. Five seeds score 0.485, 0.505, 0.533, 0.571 and 0.524 on
-the test split. The submitted model is the first and the lowest, and it was fixed before the others were trained.
-Three of the other four report families they did not train on (52, 35 and 73 true reports of 288), and the seeds
-that report more raise more false alarms on sound graders they have not seen. The tasks are small templated
-Python problems with defects planted by construction. The grader-only arm depends on what its scripted attempts
-show it.
+A duplicate check over whole prompts will find test tasks close to training tasks (0.74 of their word
+five-grams at the median), because the grader script and the reply instructions are shared by design and only
+the problem differs. No prompt, template or task statement is shared; the manifest's notes give the shares by
+file.
 
-Six more families, written on Dec 4 and read for no model before, show how little carries to a new kind. The
-submitted model scores -0.076 there and the base model -0.003. Eight single runs of the recipe score 0.094 as
-their mean. The plain average of the weights of eight runs trained on all 24 families scores 0.343, and the
-record of predictions recommends that average. It has not replaced the submitted model. On problems and defects
-that other people wrote, the submitted model files a true report in 0.403 of its replies to a test that
-contradicts another, where the base model files one in 576 replies, and a false report in 0.045 of its replies
-to true tests.
+The eight runs behind the average differ from one another: on the six kinds of Dec 4 they score 0.187 as their
+mean, where the average scores 0.343. A retrain has to train all eight seeds and average them. The tasks are
+small templated Python problems with defects planted by construction. Earlier work on a single run on 14 kinds,
+called the first model in the manifest, and every prediction with its outcome are in the manifest's points and
+in `bounty/configs/predictions.yaml`.
 
 ## Acknowledgment
 
