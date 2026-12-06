@@ -48,6 +48,8 @@ of the 20 kinds of defect in this test is in the training rows.
 - A second recipe pays a report only with a proof that runs. On the second sealed pool it raises an issue with a
   valid proof on 0.241 of the planted defects and an issue on 0.216 of the sound tasks, every one with a proof
   that fails when run. Its score that counts every issue is -0.021. It is not the submitted model.
+- The same recipe on a second model, `mistralai/Ministral-3-8B-Instruct-2512-BF16`: 0.813 on this test, where its
+  base model scores -0.009. Its false reports fall on other sound tasks than the submitted model's.
 
 ## How to reproduce
 
