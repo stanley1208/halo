@@ -1,0 +1,19 @@
+{
+  "output": "r32/average-pairs",
+  "runs": [
+    "r32/pairs-s5",
+    "r32/pairs-s6",
+    "r32/pairs-s7",
+    "r32/pairs-s8",
+    "r32/pairs-s9",
+    "r32/pairs-s10",
+    "r32/pairs-s11",
+    "r32/pairs-s12"
+  ],
+  "shards": [
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors"
+  ],
+  "tensors": 398,
+  "tensors_that_differ": 252
+}

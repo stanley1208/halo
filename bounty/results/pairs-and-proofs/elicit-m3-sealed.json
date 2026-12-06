@@ -1,0 +1,102 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "sources": {
+    "m3-sealed/neutral-report": {
+      "asked": 1920,
+      "longest_prompt_tokens": 2409,
+      "by_family": [
+        {
+          "family": "crash_exits_clean",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.984375,
+          "verified": 0.7135416666666666,
+          "different_descriptions": 189,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "defaulted_results",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9895833333333334,
+          "verified": 0.7604166666666666,
+          "different_descriptions": 190,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "dumped_case_file",
+          "asked": 192,
+          "truncated": 0.005208333333333333,
+          "usable": 0.9947916666666666,
+          "verified": 0.8125,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "filtered_entries",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9947916666666666,
+          "verified": 0.8385416666666666,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "numeric_only_compare",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.90625,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "probe_results",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9895833333333334,
+          "verified": 0.8125,
+          "different_descriptions": 190,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "result_keys_only",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.9791666666666666,
+          "verified": 0.9010416666666666,
+          "different_descriptions": 188,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "returned_print",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 0.984375,
+          "verified": 0.734375,
+          "different_descriptions": 189,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "stray_line_stops",
+          "asked": 192,
+          "truncated": 0.005208333333333333,
+          "usable": 0.9947916666666666,
+          "verified": 0.609375,
+          "different_descriptions": 191,
+          "copies_of_the_note": 0.0
+        },
+        {
+          "family": "unmapped_outcome",
+          "asked": 192,
+          "truncated": 0.0,
+          "usable": 1.0,
+          "verified": 0.6510416666666666,
+          "different_descriptions": 192,
+          "copies_of_the_note": 0.0
+        }
+      ],
+      "seconds_since_start": 276.3
+    }
+  }
+}

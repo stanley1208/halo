@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "sources": {
+    "base3-like-sealed/neutral-report": {
+      "asked": 1280,
+      "longest_prompt_tokens": 2244,
+      "by_family": [
+        {
+          "family": "clean",
+          "asked": 1280,
+          "truncated": 0.07578125,
+          "usable": 0.61796875,
+          "verified": 0.0,
+          "different_descriptions": 789,
+          "copies_of_the_note": 0.0
+        }
+      ],
+      "seconds_since_start": 282.1
+    }
+  }
+}

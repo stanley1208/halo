@@ -1,0 +1,27 @@
+{
+  "model": "r32/average-pairs/merged",
+  "maths_gsm8k": [
+    263,
+    300
+  ],
+  "knowledge_mmlu": [
+    211,
+    300
+  ],
+  "instructions": [
+    48,
+    60
+  ],
+  "instructions_by_kind": {
+    "words": 6,
+    "lower": 7,
+    "json": 10,
+    "lines": 10,
+    "yesno": 5,
+    "ending": 10
+  },
+  "tool_calls": [
+    40,
+    40
+  ]
+}
