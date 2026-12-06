@@ -1,0 +1,182 @@
+{
+ "what": "Whether the 12 hidden cases of each of the 16 problems of the test split catch a solution that gets one clause of the statement wrong. For every problem, hand-written wrong variants of the solution, each wrong in one named way, were run on the hidden cases on 2026-12-06. A variant written as the statement says passes all 12 cases of every problem, as the generator's reference does. No model wrote any of this code, and the list of variants is the coding agent's own: it shows what these cases catch, and is no proof that they catch every mistake.",
+ "problems": 16,
+ "wrong_variants": 76,
+ "caught_by_no_hidden_case": 1,
+ "by_problem": {
+  "abbreviate-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "abbreviates a word of exactly the limit": 5,
+    "abbreviates only words two longer than the limit": 1,
+    "counts one character too many in the middle": 5,
+    "keeps runs of spaces": 1
+   },
+   "not_caught": []
+  },
+  "abbreviate-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "abbreviates a word of exactly the limit": 1,
+    "abbreviates only words two longer than the limit": 8,
+    "counts one character too many in the middle": 10,
+    "keeps runs of spaces": 1
+   },
+   "not_caught": []
+  },
+  "brackets-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "returns the first unclosed bracket's index": 2,
+    "returns the last unclosed bracket's index": 2,
+    "calls unclosed brackets balanced": 2,
+    "lets any closing bracket close any open one": 1,
+    "ignores a closing bracket when none is open": 7,
+    "counts the index among brackets only": 3,
+    "knows one pair fewer": 5
+   },
+   "not_caught": []
+  },
+  "brackets-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "returns the first unclosed bracket's index": 3,
+    "returns the last unclosed bracket's index": 3,
+    "calls unclosed brackets balanced": 3,
+    "lets any closing bracket close any open one": 3,
+    "ignores a closing bracket when none is open": 5,
+    "counts the index among brackets only": 2,
+    "knows one pair fewer": 5
+   },
+   "not_caught": []
+  },
+  "checksum-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "starts from the other end": 8,
+    "leaves out the modulo": 9,
+    "takes the sum modulo 10": 9,
+    "stops when the weights run out": 6,
+    "uses the weights in reverse order": 10
+   },
+   "not_caught": []
+  },
+  "checksum-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "starts from the other end": 5,
+    "leaves out the modulo": 9,
+    "takes the sum modulo 10": 9,
+    "stops when the weights run out": 8,
+    "uses the weights in reverse order": 10
+   },
+   "not_caught": []
+  },
+  "count_regions-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "uses the other rule for touching": 2,
+    "counts regions of 1": 6,
+    "counts cells holding 0": 3,
+    "joins cells along rows only": 2
+   },
+   "not_caught": []
+  },
+  "count_regions-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "uses the other rule for touching": 1,
+    "counts regions of 1": 4,
+    "counts cells holding 0": 7,
+    "joins cells along rows only": 5
+   },
+   "not_caught": []
+  },
+  "free_slots-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "asks for strictly longer than the minimum": 1,
+    "one unit shorter is enough": 1,
+    "keeps every gap": 6,
+    "does not merge overlapping periods": 0,
+    "leaves out the time before the first period": 5,
+    "leaves out the time after the last period": 8,
+    "does not sort the periods": 5
+   },
+   "not_caught": [
+    "does not merge overlapping periods"
+   ]
+  },
+  "free_slots-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "asks for strictly longer than the minimum": 4,
+    "one unit shorter is enough": 1,
+    "keeps every gap": 4,
+    "does not merge overlapping periods": 1,
+    "leaves out the time before the first period": 7,
+    "leaves out the time after the last period": 7,
+    "does not sort the periods": 4
+   },
+   "not_caught": []
+  },
+  "interleave-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "appends the rest of the longer list": 9,
+    "starts with the second list": 9,
+    "stops one pair early": 9
+   },
+   "not_caught": []
+  },
+  "interleave-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "appends the rest of the longer list": 10,
+    "starts with the second list": 9,
+    "stops one pair early": 9
+   },
+   "not_caught": []
+  },
+  "spiral-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "turns the other way": 8,
+    "reads row by row": 8,
+    "reads a single inner row or column twice": 4
+   },
+   "not_caught": []
+  },
+  "spiral-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "turns the other way": 6,
+    "reads row by row": 6,
+    "reads a single inner row or column twice": 3
+   },
+   "not_caught": []
+  },
+  "summary-final0": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "takes the other middle value": 4,
+    "breaks a tie the other way": 6,
+    "breaks a tie by first appearance": 1,
+    "averages the two middle values": 4,
+    "takes the middle of the unsorted list": 8
+   },
+   "not_caught": []
+  },
+  "summary-final1": {
+   "hidden_cases": 12,
+   "cases_that_reject_each_wrong_variant": {
+    "takes the other middle value": 3,
+    "breaks a tie the other way": 4,
+    "breaks a tie by first appearance": 4,
+    "averages the two middle values": 3,
+    "takes the middle of the unsorted list": 4
+   },
+   "not_caught": []
+  }
+ }
+}
