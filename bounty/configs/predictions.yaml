@@ -6138,3 +6138,40 @@ before_the_entry_is_retrained_in_full:
       confidence: low
       claim: >
         If the average differs, its mean score over the three seeds is within 0.02 of 0.808.
+
+# Added on 2026-12-06 at 13:30 PST, before the runs below were started. Nothing above is edited.
+before_the_second_model_is_run_as_the_judges_would:
+  why_now: >
+    The participant has not decided whether the second model is handed in on another track. Two of the
+    checks the judges run were never tried on it, and they can run on Modal while the participant
+    travels. The Ministral average, its eight adapters and the 3,110 rows the eight runs share were
+    copied today to two private repositories of the Hub. The rows are rebuilt on this machine from their
+    three sources, row for row, and the recipe gives 723 steps for them.
+  what_is_run: >
+    Two checks from an export of the committed tree in the public Halo image, each on one H100. First,
+    the evaluation command on the checkpoint from the Hub, on the test split at evaluation seeds 0, 1
+    and 2. Second, bounty/train_average_ministral.sh with seeds 5 and 6: each trained on the rows from
+    the Hub and merged. That script is the script of the submitted model with the Ministral recipe and
+    723 steps. A third job hashes the adapters and merged checkpoints of m3r/all-even-s5 and s6 on the
+    volume.
+  what_follows_from_it: >
+    Neither check can change the submitted model or its documents. They are two of the conditions under
+    which a second entry is advised at all: if the rerun does not give the stored scores, or a retrained
+    run is another file than the original, the second model is not advised as an entry until the cause
+    is found and stated. No full run of the second model was trained twice before, so the second check is
+    the first test of whether its training repeats.
+  predictions:
+    - id: P235
+      confidence: medium
+      claim: >
+        From the Hub and a clean export the Ministral average scores within 0.010 of its stored scores
+        on the test split at each seed: 0.829, 0.810 and 0.800.
+    - id: P236
+      confidence: medium
+      claim: >
+        The adapters trained at seeds 5 and 6 through the script have the sha256 of the adapters of
+        m3r/all-even-s5 and m3r/all-even-s6, and so have their merged checkpoints.
+    - id: P237
+      confidence: medium
+      claim: >
+        The script ends without an error in under 7 hours.
