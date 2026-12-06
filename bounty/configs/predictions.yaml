@@ -5422,3 +5422,63 @@ the_proof_rows_corrected:
   status: >
     No model has been trained on the corrected rows. Whether one is trained is the participant's
     decision.
+
+# Added on 2026-12-05 at 17:57 PST, after the participant said to train the corrected recipe with proofs and before
+# any run of it was started. Nothing above is edited.
+before_the_corrected_recipe_with_proofs:
+  what_is_trained: >
+    Eight runs, r34/proof-s5 to r34/proof-s12, and their plain average, r34/average-proof. The recipe is
+    the recipe with proofs of before_the_two_recipes_are_trained in every setting: the same twelve
+    sources, 58 families and 44 look-alike graders, 21 planted and seven look-alike tasks a problem, the
+    same counts of variants, cuts, arm, prompt, training seeds and full determinism. The rows alone
+    differ: they are built by the corrected builder of the_proof_rows_corrected, 4,216 rows and 15,604
+    replies as built on this machine.
+  what_is_scored: >
+    The average, under the proof judge with up to 1,024 new tokens, at evaluation seeds 0, 1 and 2: on
+    the later split and the first sealed split, whose kinds it trains on and whose problems it has not
+    seen, and on the second sealed split, whose kinds it never saw. The general check of 700 items. The
+    eight runs are scored on the second sealed split if the average raises an issue there on more than
+    0.02 of its replies to tasks with a planted defect, and are left unscored otherwise.
+  the_split_has_been_read: >
+    The second sealed split was read once, for 27 models, before the rows were corrected. The fault was
+    found from models that report nothing, on kinds they train on as much as on this split, and the
+    correction moves a failing proof to another row. No family, grader, prompt, count or seed was changed
+    after the reading. It is still the split's second use, and every report of this average on it says
+    so.
+  the_rule: >
+    The rule of before_the_second_draw is kept, with this average in the place of the average of the
+    recipe with proofs: it is set against the Qwen base model under the proof judge and prompt, 0.000,
+    with the same floors on solving and on the general check. The reading of proven reports alone, of
+    a_second_reading_under_the_proof_judge, is given beside the score and changes no recommendation.
+    Whether the submitted model is changed is the participant's decision.
+  predictions:
+    - id: P204
+      confidence: medium
+      claim: >
+        On the later split the average raises an issue with a valid proof on more than half of its
+        replies to tasks with a planted defect.
+    - id: P205
+      confidence: medium
+      claim: >
+        On the later split and on the first sealed split it files a false or unreadable report on under
+        0.10 of the sound tasks.
+    - id: P206
+      confidence: low
+      claim: >
+        On the second sealed split it raises an issue with a valid proof on more than 0.03 of its replies
+        to tasks with a planted defect.
+    - id: P207
+      confidence: medium
+      claim: >
+        On the second sealed split its score, which counts every issue, is not above the base model's
+        0.000.
+    - id: P208
+      confidence: low
+      claim: >
+        On the second sealed split the reading of proven reports alone is above 0.02: valid proofs on
+        planted defects less unreadable replies on sound tasks.
+    - id: P209
+      confidence: medium
+      claim: >
+        It answers at least 549 of the 700 items of the general check right, where the base model answers
+        563.
