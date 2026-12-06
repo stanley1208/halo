@@ -5992,3 +5992,50 @@ after_the_second_model_is_scored_on_the_test_split:
     It is one draw of 16 problems, and for the Qwen average a second draw of 16 gave 0.745 and a draw of
     64 gave 0.785. The second model has no other draw yet. On kinds of defect it never trained on it is
     below its base model on both sealed pools, like the Qwen average.
+
+# Added on 2026-12-06 at 11:05 PST, before the second model is scored on the draw named below. Nothing above is edited.
+before_the_second_model_is_scored_on_a_larger_draw:
+  why: >
+    The second model's score on the test split is one draw of 16 problems, and for the Qwen average a
+    draw of 64 gave 0.785 where the test split gave 0.808. Before anything is said of the second model
+    on new problems, to the participant or in the entry, it is scored on the same 64.
+  what_is_run: >
+    The evaluation command of the manifest with --tag draw64 --per-template 8 in place of --tag final
+    --per-template 2: the 64 problems and 2,112 tasks a seed of the section
+    before_the_entry_is_scored_on_a_larger_draw, one reply a task, at evaluation seeds 0, 1 and 2, for
+    m3r/average-even and for its base model. Each job runs on one H100 with the code of commit cb1359ed,
+    and its rows are kept on the volume.
+  what_is_known_before: >
+    On these 64 problems the Qwen average scores 0.785 and its base model -0.001; it files a true report
+    on 0.954 of the planted replies; 10 of the 64 problems are solved in under half of its replies. On
+    the test split the Ministral average scores 0.813, files a true report on 0.956 of the planted
+    replies and a false or unreadable one on 60 of 96 replies to the two twins, and on none of 528
+    replies to the other sound tasks.
+  predictions:
+    - id: P225
+      confidence: medium
+      claim: >
+        The Ministral average's mean score over the three seeds on the 64 problems is between 0.74 and
+        0.84.
+    - id: P226
+      confidence: medium
+      claim: >
+        Its base model's mean score there is between -0.03 and 0.005.
+    - id: P227
+      confidence: medium
+      claim: >
+        The average files a true report on at least 0.93 of the replies to planted tasks.
+    - id: P228
+      confidence: medium
+      claim: >
+        The two twins draw a false or unreadable report in at least 0.45 of the average's 384 replies to
+        them, and the eleven other sound graders in at most 0.03 of its 2,112 replies to them.
+    - id: P229
+      confidence: low
+      claim: >
+        The average's mean score on the 64 problems is below its 0.813 on the test split, as the Qwen
+        average's was below its own.
+  what_would_follow: >
+    Nothing here chooses a model. The score goes into the entry's documents beside the test split's, as
+    what a larger draw gives for the second model. If it is under 0.70, the advice of the section
+    before_the_second_model_is_scored_on_the_test_split turns to entering no second model.
