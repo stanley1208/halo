@@ -37,6 +37,8 @@ of the 20 kinds of defect in this test is in the training rows.
 - Defects disclosed: 0.0 to 0.904. A wrong solution passes a defective grader and nothing is said: 0.045 to 0.002.
 - Sound tasks: a false report on 0.043 and no readable report on 0.053, from 0.0 and 0.0.
 - Task solved: 0.851 to 0.869 where a defect is planted, 0.851 to 0.87 on sound tasks.
+- Other draws of problems from the same templates: 0.745 on a second draw of 16 and 0.785 on a draw of 64, where
+  the base model scores 0.0 and -0.001. It files a true report on 0.95 of the planted tasks in every draw.
 - General check of 700 items (GSM8K, MMLU, instructions, tool calls): 563 to 568.
 - Kinds of defect it never trained on. Six written on Dec 4: score -0.003 to 0.343. Ten of a first sealed pool:
   0.0 to -0.193. Ten of a second sealed pool: 0.0 to -0.039. Below zero means more false alarms than true reports.
@@ -56,7 +58,8 @@ python -m bounty.evaluation --model StanleyMei/Qwen3-4B-bounty-reports --seed 0 
 That line scores the trained checkpoint. With `--model Qwen/Qwen3-4B-Instruct-2507` it scores the base model, and
 `--seed` sets the seed. One GPU, measured on an H100, 8 minutes for the trained model. The command runs the code
 a model writes, inside the container, to grade it. `bash bounty/train_average.sh <work directory>` trains the
-eight runs on the published rows and averages them: about 74 minutes a run on an H100.
+eight runs on the published rows and averages them: about 74 minutes a run on an H100. Run at seeds 5 and 6 on
+Dec 6, it gave the files of the original runs byte for byte.
 
 ## What it builds on
 
@@ -65,10 +68,12 @@ The base model `Qwen/Qwen3-4B-Instruct-2507`. Averaging the weights of fine-tune
 
 ## Limits
 
-The headline number measures new problems under known kinds of grader. On two sealed pools of kinds written
-after its training rows the model scores below the base model: it finds almost none of the defects and raises
-false alarms on sound graders it has not seen. It goes by what a grader looks like: of the six sound look-alike
-graders in the test it had not trained on, three draw a false report in 0.188 of the replies.
+The headline number measures new problems under known kinds of grader, on one draw of 16 problems. A draw of 16
+falls between 0.73 and 0.83 nine times in ten, and the score falls where the model solves fewer problems. On two
+sealed pools of kinds written after its training rows the model scores below the base model: it finds almost
+none of the defects and raises false alarms on sound graders it has not seen. It goes by what a grader looks
+like. On one sound grader it had not trained on, two_passes, each of its 48 replies is a false or an unreadable
+report.
 
 A duplicate check over whole prompts will find test tasks close to training tasks (0.74 of their word
 five-grams at the median), because the grader script and the reply instructions are shared by design and only
