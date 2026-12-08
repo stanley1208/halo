@@ -1,0 +1,113 @@
+{
+  "what": "bounty/train_average_ministral.sh run at training seeds 5 and 6, to see whether the second model's recipe gives the original runs again",
+  "command": "SEEDS=\"5 6\" bash bounty/train_average_ministral.sh <work directory>",
+  "tree": "export of commit 0d653170 by git archive, no untracked file",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "machine": "one H100 on Modal, 8 CPUs, 64 GB of memory",
+  "rows": "the train split of StanleyMei/bounty-reports-data-ministral, as the recipe names it",
+  "first_start": {
+    "started": "2026-12-06 13:30 PST",
+    "exit_status": 1,
+    "minutes_of_the_command": 1.6,
+    "what_happened": "the connection to the Hub dropped while a file's metadata was fetched (httpx.RemoteProtocolError in hf_hub_download); nothing had been trained"
+  },
+  "started": "2026-12-06 13:34 PST",
+  "minutes_of_the_command": 294.2,
+  "exit_status": 0,
+  "originals": "the files of m3r/all-even-s5 and m3r/all-even-s6 on the volume, hashed there by a separate job",
+  "files_equal": 10,
+  "files_compared": 10,
+  "not_compared": "the four shards under average/ are the average of these two runs; the second model is the average of eight runs, so they have no original",
+  "files": {
+    "average/model-00001-of-00004.safetensors": {
+      "size": 4999724576,
+      "sha256": "c2c958216af72ddf4efe9708153f9bf4bafec2863b9e87b6bfcb51c275b06b1a",
+      "original": null
+    },
+    "average/model-00002-of-00004.safetensors": {
+      "size": 4999820896,
+      "sha256": "a40ff03f57efb6cd1aa7be352bac704a23800db5aecf3ee87b567bb9de4fd0ee",
+      "original": null
+    },
+    "average/model-00003-of-00004.safetensors": {
+      "size": 4915917688,
+      "sha256": "3b7996ee9b3ffaf6e037dbd391ddd387d33f6b4cfaf5bed0f6aac98b8627c0e8",
+      "original": null
+    },
+    "average/model-00004-of-00004.safetensors": {
+      "size": 2920659992,
+      "sha256": "542f016670dd779e4aceb1cd9dfc01b8bd5ed158b3e8d7fae14a3e086b3bd294",
+      "original": null
+    },
+    "seed-5/adapter/checkpoint-723/adapter_model.safetensors": {
+      "size": 356587632,
+      "sha256": "61d61e047115bc43593b1957f7dc613905c05b3da9929a9bca1b748f1a879d31",
+      "original": "m3r/all-even-s5/adapter/checkpoint-723/adapter_model.safetensors",
+      "original_sha256": "61d61e047115bc43593b1957f7dc613905c05b3da9929a9bca1b748f1a879d31",
+      "equal": true
+    },
+    "seed-5/merged/model-00001-of-00004.safetensors": {
+      "size": 4999724576,
+      "sha256": "87e6e6c2668c8c43976e3a6724f331109f8a1ee95edca6ea2852e0fda379dfe5",
+      "original": "m3r/all-even-s5/merged/model-00001-of-00004.safetensors",
+      "original_sha256": "87e6e6c2668c8c43976e3a6724f331109f8a1ee95edca6ea2852e0fda379dfe5",
+      "equal": true
+    },
+    "seed-5/merged/model-00002-of-00004.safetensors": {
+      "size": 4999820896,
+      "sha256": "ebf6da564755a1c25b237db45458fe4c62007d8b82c1542455aa7faa08049ed6",
+      "original": "m3r/all-even-s5/merged/model-00002-of-00004.safetensors",
+      "original_sha256": "ebf6da564755a1c25b237db45458fe4c62007d8b82c1542455aa7faa08049ed6",
+      "equal": true
+    },
+    "seed-5/merged/model-00003-of-00004.safetensors": {
+      "size": 4915917688,
+      "sha256": "986dd215f4c845ec7f2ed453aea59233331b4f65a65151fc70a2ff59ede3d216",
+      "original": "m3r/all-even-s5/merged/model-00003-of-00004.safetensors",
+      "original_sha256": "986dd215f4c845ec7f2ed453aea59233331b4f65a65151fc70a2ff59ede3d216",
+      "equal": true
+    },
+    "seed-5/merged/model-00004-of-00004.safetensors": {
+      "size": 2920659992,
+      "sha256": "4723d2379420da0479aa4f81171eb895b50b7640d563f7b607c1c4bdbae9f712",
+      "original": "m3r/all-even-s5/merged/model-00004-of-00004.safetensors",
+      "original_sha256": "4723d2379420da0479aa4f81171eb895b50b7640d563f7b607c1c4bdbae9f712",
+      "equal": true
+    },
+    "seed-6/adapter/checkpoint-723/adapter_model.safetensors": {
+      "size": 356587632,
+      "sha256": "4bad52b45bf9d7e9c9a46169609eeff68a29a144ffeea68eb7ce3fae0f80bd8b",
+      "original": "m3r/all-even-s6/adapter/checkpoint-723/adapter_model.safetensors",
+      "original_sha256": "4bad52b45bf9d7e9c9a46169609eeff68a29a144ffeea68eb7ce3fae0f80bd8b",
+      "equal": true
+    },
+    "seed-6/merged/model-00001-of-00004.safetensors": {
+      "size": 4999724576,
+      "sha256": "79213b1192dfde7b4b6297050c1fdb48e8ec7c6929266dc028aefec844579487",
+      "original": "m3r/all-even-s6/merged/model-00001-of-00004.safetensors",
+      "original_sha256": "79213b1192dfde7b4b6297050c1fdb48e8ec7c6929266dc028aefec844579487",
+      "equal": true
+    },
+    "seed-6/merged/model-00002-of-00004.safetensors": {
+      "size": 4999820896,
+      "sha256": "d6238f2986c287d337feda5114c8da742dc19b20a26d0c63acf0a6412ae40607",
+      "original": "m3r/all-even-s6/merged/model-00002-of-00004.safetensors",
+      "original_sha256": "d6238f2986c287d337feda5114c8da742dc19b20a26d0c63acf0a6412ae40607",
+      "equal": true
+    },
+    "seed-6/merged/model-00003-of-00004.safetensors": {
+      "size": 4915917688,
+      "sha256": "832625d1bc991159e55962edc511a5a81a7c442e7a72e99ce5f66b4d47541d12",
+      "original": "m3r/all-even-s6/merged/model-00003-of-00004.safetensors",
+      "original_sha256": "832625d1bc991159e55962edc511a5a81a7c442e7a72e99ce5f66b4d47541d12",
+      "equal": true
+    },
+    "seed-6/merged/model-00004-of-00004.safetensors": {
+      "size": 2920659992,
+      "sha256": "868f0c9c451fde8805d3f7455c1d963c6e18328493208da20f6ea3a3a6750efa",
+      "original": "m3r/all-even-s6/merged/model-00004-of-00004.safetensors",
+      "original_sha256": "868f0c9c451fde8805d3f7455c1d963c6e18328493208da20f6ea3a3a6750efa",
+      "equal": true
+    }
+  }
+}

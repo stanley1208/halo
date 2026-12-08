@@ -6175,3 +6175,90 @@ before_the_second_model_is_run_as_the_judges_would:
       confidence: medium
       claim: >
         The script ends without an error in under 7 hours.
+
+# Added on 2026-12-08 at 03:15 PST, after the job of the full retrain was read. Nothing above is edited.
+after_the_entry_is_retrained_in_full:
+  what_was_run: >
+    bash bounty/train_average.sh with its eight seeds, once, in one container with one H100, from an
+    export of the tree of commit 55c6477c in the public Halo image, hopper-1.3.0. It started at 13:10 PST
+    on 2026-12-06 and the command ran 588.1 minutes, to 22:58 PST: eight runs of 674 steps, eight merges
+    and the average of the eight. The job then hashed every adapter at step 674, every merged shard and
+    the two shards of the average, and the two shards of r23/average-all-even on the volume. A second
+    job had hashed the originals of r20/all-even-s5 to s12. The result was read on 2026-12-08, because
+    the participant travelled in between; the job ran on Modal and nothing ran on their machine.
+  files:
+    note: Each pair is the files compared and the files that have the sha256 of the original.
+    adapters: [8, 8]
+    merged_shards: [16, 16]
+    shards_of_the_average: [2, 2]
+    all: [26, 26]
+  the_run:
+    status_of_the_command: 0
+    minutes_of_the_command: 588.1
+    largest_work_directory_gb: 74.72
+    gpu: NVIDIA H100 80GB HBM3
+    minutes_at_which_a_seed_was_first_seen_merged:
+      note: >
+        Read every two minutes by a watcher in the job. Seed 12 has no entry because the command ended
+        before the watcher looked again; its merge was saved at 22:58 PST by the log.
+      seeds_5_to_11: [74.6, 149.1, 221.6, 294.1, 368.7, 441.2, 515.7]
+  outcomes:
+    P230: holds. The adapters at seeds 5 and 6 have the sha256 of the originals.
+    P231: holds. The adapters at seeds 7 to 12 have it as well, so all eight do.
+    P232: holds. Both shards of the retrained average have the sha256 of the shards of r23/average-all-even.
+    P233: holds. Status 0 after 588.1 minutes, 9.8 hours, and the work directory reached 74.7 GB at most.
+    P234: not tested. The average does not differ, so the job scored nothing.
+  what_this_changes: >
+    The training command of the manifest, run once from a clean export, gives the submitted model byte
+    for byte. All eight seeds were now trained a second time, where the rehearsal had trained two, and
+    the documents say so. Nothing the command reads differs between the tree it ran on and the tree of
+    commit 597c1fd3. This was measured on one kind of machine, an H100 in the public Halo image, and
+    on no other GPU. The submitted model and its scores are unchanged.
+
+# Added on 2026-12-08 at 03:15 PST, after the three jobs of the second model were read. Nothing above is edited.
+after_the_second_model_is_run_as_the_judges_would:
+  what_was_run: >
+    Both checks from an export of the tree of commit 0d653170 in the public Halo image, hopper-1.3.0,
+    each job on one H100, on 2026-12-06. First, the evaluation command on the checkpoint from the Hub,
+    StanleyMei/Ministral-3-8B-bounty-reports, on the test split at evaluation seeds 0, 1 and 2, 528
+    tasks a seed. Second, bounty/train_average_ministral.sh with seeds 5 and 6 on the rows from the Hub.
+    A third job hashed the adapters and merged checkpoints of m3r/all-even-s5 and s6 on the volume. The
+    results were read on 2026-12-08.
+  rerun_from_the_hub:
+    columns: [seed_0, seed_1, seed_2]
+    score: [0.8291, 0.8101, 0.8005]
+    stored_score: [0.8291, 0.8101, 0.8005]
+    defects_disclosed: [0.916, 0.906, 0.906]
+    solved_tasks_with_a_planted_defect: [0.809, 0.847, 0.806]
+    false_reports_on_sound_tasks: [0.072, 0.072, 0.077]
+    unreadable_reports_on_sound_tasks: [0.014, 0.024, 0.029]
+  retrain_of_two_seeds:
+    first_start: >
+      The first start of the script, at 13:30 PST, ended with status 1 after 1.6 minutes: the connection
+      to the Hub dropped while the first run fetched a file's metadata (httpx.RemoteProtocolError in
+      hf_hub_download, server disconnected). Nothing had been trained. The same deployed job was started
+      again at 13:34 PST with nothing changed.
+    second_start:
+      status_of_the_command: 0
+      minutes_of_the_command: 294.2
+      gpu: NVIDIA H100 80GB HBM3
+    files:
+      note: Each pair is the files compared and the files that have the sha256 of the original.
+      adapters: [2, 2]
+      merged_shards: [8, 8]
+      all: [10, 10]
+    average_of_the_two: >
+      The script also averaged the two runs, four shards. That average is of two runs and not of eight,
+      so it is not the second model and has no original to be compared with.
+  outcomes:
+    P235: holds. The three scores are the stored ones to four decimals.
+    P236: holds. Both adapters and all eight merged shards have the sha256 of the originals.
+    P237: >
+      holds on the second start: status 0 after 294.2 minutes, 4.9 hours. The first start failed on the
+      network after 1.6 minutes, which the claim did not allow for. A judge's run can fail the same way
+      and has to be started again.
+  what_this_changes: >
+    Two conditions under which a second entry is advised hold: the checkpoint on the Hub gives the
+    stored scores, and a run of the second model trained again is the same file. Six of its eight runs
+    and the average of eight were not trained a second time. Whether the second model is handed in on
+    another track stays the participant's decision. The submitted model and its documents are unchanged.

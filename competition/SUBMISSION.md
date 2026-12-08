@@ -61,8 +61,8 @@ python -m bounty.evaluation --model StanleyMei/Qwen3-4B-bounty-reports --seed 0 
 That line scores the trained checkpoint. With `--model Qwen/Qwen3-4B-Instruct-2507` it scores the base model, and
 `--seed` sets the seed. One GPU, measured on an H100, 8 minutes for the trained model. The command runs the code
 a model writes, inside the container, to grade it. `bash bounty/train_average.sh <work directory>` trains the
-eight runs on the published rows and averages them: about 74 minutes a run on an H100. Run at seeds 5 and 6 on
-Dec 6, it gave the files of the original runs byte for byte.
+eight runs on the published rows and averages them: about 74 minutes a run on an H100. Run once in full on
+Dec 6, it took 588 minutes and gave the eight runs and the submitted average byte for byte.
 
 ## What it builds on
 
