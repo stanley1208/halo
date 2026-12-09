@@ -6263,12 +6263,12 @@ after_the_second_model_is_run_as_the_judges_would:
     and the average of eight were not trained a second time. Whether the second model is handed in on
     another track stays the participant's decision. The submitted model and its documents are unchanged.
 
-# Added on 2026-12-08 at 03:31 PST, before the repositories were made public. Nothing above is edited.
+# Added on 2026-12-09 at 03:31 PST, before the repositories were made public. Nothing above is edited.
 before_the_entry_is_run_with_no_token:
   why_now: >
     The judges read the checkpoint and the rows from the Hub with no account of the participant. Every
-    rerun so far carried a token, because both repositories were private. On 2026-12-08 PST, the
-    morning of Dec 9 in Sydney, the participant said to make the model and the dataset public ahead of
+    rerun so far carried a token, because both repositories were private. On 2026-12-09, shortly
+    before this was written, the participant said to make the model and the dataset public ahead of
     the writeup. The writeup page, the post and the final review follow in the next days.
   what_is_run: >
     Both repositories are scanned at every commit and then made public. One request with no token goes
@@ -6290,3 +6290,8 @@ before_the_entry_is_run_with_no_token:
       claim: >
         The three jobs give the stored scores, 0.8038, 0.8149 and 0.8053, and each report equals the
         stored report of its seed in every count.
+  corrected: >
+    As first committed, in c4997ef6, this section gave the date as 2026-12-08 in its header and in
+    why_now, a slip of the coding agent, and a detail of the participant's day that does not belong
+    in the record. The next commit corrected both before anything was made public or run. The
+    predictions are as first committed.
