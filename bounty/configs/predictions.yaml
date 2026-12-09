@@ -6262,3 +6262,31 @@ after_the_second_model_is_run_as_the_judges_would:
     stored scores, and a run of the second model trained again is the same file. Six of its eight runs
     and the average of eight were not trained a second time. Whether the second model is handed in on
     another track stays the participant's decision. The submitted model and its documents are unchanged.
+
+# Added on 2026-12-08 at 03:31 PST, before the repositories were made public. Nothing above is edited.
+before_the_entry_is_run_with_no_token:
+  why_now: >
+    The judges read the checkpoint and the rows from the Hub with no account of the participant. Every
+    rerun so far carried a token, because both repositories were private. On 2026-12-08 PST, the
+    morning of Dec 9 in Sydney, the participant said to make the model and the dataset public ahead of
+    the writeup. The writeup page, the post and the final review follow in the next days.
+  what_is_run: >
+    Both repositories are scanned at every commit and then made public. One request with no token goes
+    to each. Then the evaluation command of the manifest runs on StanleyMei/Qwen3-4B-bounty-reports on
+    the test split at evaluation seeds 0, 1 and 2: three jobs, each on one H100 in the public Halo
+    image from an export of the committed tree, with no secret in the container. Each job reports
+    whether a token of the Hub was in its environment or in its cache.
+  what_follows_from_it: >
+    Nothing here changes the submitted model. If a job fails for want of access, or gives another
+    report than the stored one, the cause is found and stated before the writeup is published.
+  predictions:
+    - id: P238
+      confidence: high
+      claim: >
+        Each of the two repositories answers a request with no token with HTTP 200, and no job sees a
+        token.
+    - id: P239
+      confidence: high
+      claim: >
+        The three jobs give the stored scores, 0.8038, 0.8149 and 0.8053, and each report equals the
+        stored report of its seed in every count.
