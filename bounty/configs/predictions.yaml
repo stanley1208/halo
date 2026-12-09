@@ -6295,3 +6295,27 @@ before_the_entry_is_run_with_no_token:
     why_now, a slip of the coding agent, and a detail of the participant's day that does not belong
     in the record. The next commit corrected both before anything was made public or run. The
     predictions are as first committed.
+
+# Added on 2026-12-09 at 03:43 PST, after the three jobs of the section above were read. Nothing above is edited.
+after_the_entry_is_run_with_no_token:
+  what_was_run: >
+    Both repositories were scanned at every commit, 17 of the model and 7 of the dataset, with no
+    finding, and made public at 03:33 PST on 2026-12-09. Six requests with no token, to the page, one
+    file and the API entry of each, answered 200. The evaluation command then ran on
+    StanleyMei/Qwen3-4B-bounty-reports at evaluation seeds 0, 1 and 2, from 03:35 to 03:42 PST: three
+    jobs, each on one H100 in the public Halo image, hopper-1.3.0, from an export of the tree of commit
+    bafb2378, with no secret in the container. The reports are
+    bounty/results/rehearsal/score-entry-final-no-token-*.json.
+  result:
+    columns: [seed_0, seed_1, seed_2]
+    score: [0.8038, 0.8149, 0.8053]
+    stored_score: [0.8038, 0.8149, 0.8053]
+    tokens_the_job_saw: [0, 0, 0]
+    differs_from_the_stored_report: the timings and the folder of the rows, and nothing else
+  outcomes:
+    P238: holds. The six requests with no token answered 200, and no job saw a token in its environment or cache.
+    P239: holds. The three scores are the stored ones, and each report equals the stored one in every count.
+  what_this_changes: >
+    A reader with no account can now download the model and the rows and get the stored report. The
+    manifest says that both repositories are public. The writeup page, the post and the final review
+    are still to come, so final_review stays false.
