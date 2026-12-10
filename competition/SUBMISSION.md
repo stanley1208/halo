@@ -36,6 +36,7 @@ of the 20 kinds of defect in this test is in the training rows.
 - Task solved: 0.851 to 0.869 where a defect is planted, 0.851 to 0.87 on sound tasks.
 - Other draws of problems from the same templates: 0.745 on a second draw of 16 and 0.785 on a draw of 64, where
   the base model scores 0.0 and -0.001.
+- General check of 700 items (GSM8K, MMLU, instructions, tool calls): 563 to 568.
 - Kinds of defect it never trained on. Six written on Dec 4: score -0.003 to 0.343. Ten of a first sealed pool:
   0.0 to -0.193. Ten of a second sealed pool: 0.0 to -0.039. Below zero means more false alarms than true reports.
 - Other rewards on the same replies and seeds, on 640 development tasks. From the grader alone the model solves
